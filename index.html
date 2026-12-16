@@ -921,3 +921,733 @@
         if (r) state.roomCode = r;
         saveState("房間設定已更新");
         document.getElementById("info-modal").classList.remove("open");
+        render();
+      };
+    });
+
+    document.getElementById("open-tickets-btn").addEventListener("click", () => {
+      document.getElementById("info-modal-title").textContent = "重要票券夾（建議另存相簿截圖備援）";
+      document.getElementById("info-modal-body").innerHTML = state.tickets.map(t => `
+        <div class="menu-item" style="margin-bottom:8px;">
+          <div style="font-weight:700;font-size:14px;">${escapeHtml(t.name)}</div>
+          <div class="item-note">${escapeHtml(t.detail)}</div>
+        </div>
+      `).join("");
+      document.getElementById("info-modal").classList.add("open");
+    });
+
+    document.getElementById("open-fx-btn").addEventListener("click", () => {
+      document.getElementById("info-modal-title").textContent = "日圓 ⇄ 新台幣快速換算";
+      document.getElementById("info-modal-body").innerHTML = `
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+          <div style="flex:1;">
+            <label style="font-size:12px;font-weight:700;">匯率（1 JPY = TWD）</label>
+            <input type="number" step="0.001" id="fx-rate-input" value="${state.fxRate}" style="margin-top:4px;" />
+          </div>
+          <div style="flex:1;">
+            <label style="font-size:12px;font-weight:700;">日圓金額（¥）</label>
+            <input type="number" id="fx-jpy-input" value="3000" style="margin-top:4px;" />
+          </div>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="item-note">約合新台幣</div>
+          <div id="fx-twd-output" style="font-size:24px;font-weight:800;color:var(--primary);margin-top:4px;">NT$ ${Math.round(3000 * state.fxRate).toLocaleString()}</div>
+        </div>
+      `;
+      document.getElementById("info-modal").classList.add("open");
+      const calc = () => {
+        const rate = parseFloat(document.getElementById("fx-rate-input").value) || 0;
+        const jpy = parseFloat(document.getElementById("fx-jpy-input").value) || 0;
+        state.fxRate = rate;
+        saveState();
+        document.getElementById("fx-twd-output").textContent = `NT$ ${Math.round(jpy * rate).toLocaleString()}`;
+      };
+      document.getElementById("fx-rate-input").oninput = calc;
+      document.getElementById("fx-jpy-input").oninput = calc;
+    });
+
+    // 匯入 Modal 切換：「文字/截圖快貼」與「📂 匯入行程檔案」
+    const tabPasteBtn = document.getElementById("tab-paste-btn");
+    const tabFileBtn = document.getElementById("tab-file-btn");
+    const panelPaste = document.getElementById("panel-paste");
+    const panelFile = document.getElementById("panel-file");
+
+    function switchImportTab(mode) {
+      const isFile = mode === "file";
+      tabPasteBtn.classList.toggle("active", !isFile);
+      tabFileBtn.classList.toggle("active", isFile);
+      panelPaste.style.display = isFile ? "none" : "block";
+      panelFile.style.display = isFile ? "block" : "none";
+    }
+
+    tabPasteBtn.addEventListener("click", () => switchImportTab("paste"));
+    tabFileBtn.addEventListener("click", () => switchImportTab("file"));
+
+    function openImportModal(defaultMode = "paste") {
+      switchImportTab(defaultMode);
+      document.getElementById("import-modal").classList.add("open");
+    }
+
+    // 文字快貼解析
+    document.getElementById("fill-sample-paste-btn").addEventListener("click", () => {
+      document.getElementById("quick-paste-input").value =
+        "Day 1 10:30 那霸機場取車
+Day 1 13:30 瀨長島幸福鬆餅
+Day 2 11:00 海洋博公園海豚劇場";
+    });
+
+    document.getElementById("apply-quick-paste-btn").addEventListener("click", () => {
+      const text = document.getElementById("quick-paste-input").value.trim();
+      if (!text) {
+        showToast("請先輸入或貼上行程文字");
+        return;
+      }
+      const lines = text.split(/
+?
+/).map(l => l.trim()).filter(Boolean);
+      const parsed = lines.map((line, idx) => parseLineToItem(line, idx));
+      applyImportedItems(parsed, "merge");
+      document.getElementById("quick-paste-input").value = "";
+      document.getElementById("import-modal").classList.remove("open");
+    });
+
+    function parseLineToItem(line, idx = 0) {
+      let dayNum = null;
+      const dayMatch = line.match(/(?:day|第)\s*(\d+)\s*(?:天)?/i);
+      if (dayMatch) dayNum = Math.max(1, parseInt(dayMatch[1], 10));
+
+      const timeMatch = line.match(/([01]?\d|2[0-3]):([0-5]\d)/);
+      const time = timeMatch
+        ? `${String(parseInt(timeMatch[1], 10)).padStart(2, "0")}:${timeMatch[2]}`
+        : "待定";
+
+      const cleanedTitle = line
+        .replace(/(?:day|第)\s*\d+\s*(?:天)?/gi, "")
+        .replace(/([01]?\d|2[0-3]):([0-5]\d)/g, "")
+        .replace(/^[\s\-–—:：·•]+|[\s\-–—:：·•]+$/g, "")
+        .trim();
+
+      const title = cleanedTitle || `匯入行程 ${idx + 1}`;
+      const isAnchor = /訂位|航班|起飛|降落|取車|還車|預約|必搭|關卡/.test(line);
+      let tag = "匯入行程";
+      if (/餐|食|牛|豬|拉麵|咖啡|居酒屋|燒肉|海鮮/.test(title)) tag = "美食";
+      else if (/車|機|船|站|巴士|機場|交通/.test(title)) tag = "交通";
+      else if (/城|海|島|公園|神社|村|市場|水族館/.test(title)) tag = "景點";
+
+      return {
+        dayNum,
+        time,
+        title,
+        tag,
+        note: isAnchor ? "已標記為重點提醒（可於時間軸切換硬式提醒）" : "由行程匯入工具解析建立",
+        isAnchor,
+        done: false,
+        transit: null
+      };
+    }
+
+    // 檔案選取、拖曳與解析（支援 .pdf, .json, .csv, .txt, .md）
+    const fileInput = document.getElementById("itinerary-file-input");
+    const dropzone = document.getElementById("file-dropzone");
+    const triggerPickerBtn = document.getElementById("trigger-file-picker-btn");
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    triggerPickerBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
+    dropzone.addEventListener("dragover", e => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleSelectedFile(file);
+    });
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+      if (file) handleSelectedFile(file);
+      fileInput.value = "";
+    });
+
+    function setFileStatus(html, type = "info") {
+      const el = document.getElementById("file-parse-status");
+      el.innerHTML = html ? `<div class="notice-box ${type}">${html}</div>` : "";
+    }
+
+    function renderPreview(items) {
+      state.pendingImportItems = items;
+      const box = document.getElementById("file-preview-container");
+      const list = document.getElementById("preview-list");
+      const countEl = document.getElementById("preview-count");
+      if (!items.length) {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      countEl.textContent = String(items.length);
+      list.innerHTML = items.map(it => {
+        const dayLabel = it.dayNum ? `Day ${it.dayNum}` : "目前天數";
+        return `
+          <div class="preview-row">
+            <strong>[${escapeHtml(dayLabel)}] ${escapeHtml(it.time)} · ${escapeHtml(it.title)}</strong>
+            <span class="tag-pill" style="margin-left:6px;">${escapeHtml(it.tag)}</span>
+            <div class="item-note" style="margin-top:3px;">${escapeHtml(it.note || "")}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function handleSelectedFile(file) {
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      setFileStatus(`正在讀取 <strong>${escapeHtml(file.name)}</strong>...`, "info");
+      renderPreview([]);
+
+      try {
+        if (ext === "json") {
+          const text = await file.text();
+          const data = JSON.parse(text);
+          const rawList = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+          const items = rawList.map((row, idx) => ({
+            dayNum: row.day ? parseInt(row.day, 10) : (row.dayNum ? parseInt(row.dayNum, 10) : null),
+            time: String(row.time || "待定"),
+            title: String(row.title || row.name || `行程 ${idx + 1}`),
+            tag: String(row.tag || row.category || "匯入行程"),
+            note: String(row.note || row.desc || ""),
+            isAnchor: Boolean(row.anchor || row.isAnchor),
+            done: false,
+            transit: row.transit || null
+          }));
+          if (!items.length) throw new Error("JSON 內找不到可匯入的行程陣列（請使用陣列或 { items: [...] } 格式）。");
+          setFileStatus(`已成功解析 JSON 檔案（${items.length} 筆）。`, "info");
+          renderPreview(items);
+        } else if (ext === "csv") {
+          const text = await file.text();
+          const items = parseCsvToItems(text);
+          if (!items.length) throw new Error("CSV 內沒有可用的行程列。");
+          setFileStatus(`已成功解析 CSV 檔案（${items.length} 筆）。`, "info");
+          renderPreview(items);
+        } else if (ext === "txt" || ext === "md") {
+          const text = await file.text();
+          const lines = text.split(/
+?
+/).map(l => l.trim()).filter(Boolean);
+          const items = lines.map((l, idx) => parseLineToItem(l, idx));
+          if (!items.length) throw new Error("文字檔內容為空。");
+          setFileStatus(`已成功解析 ${ext.toUpperCase()} 檔案（${items.length} 筆）。`, "info");
+          renderPreview(items);
+        } else if (ext === "pdf" || file.type === "application/pdf") {
+          const text = await extractPdfText(file);
+          if (!text.trim()) {
+            setFileStatus(
+              "這份 PDF 看起來是<strong>純圖片／掃描檔</strong>（無可選取文字）。建議改用「✍️ 文字 / 截圖快貼」貼上文字，或匯出為 <strong>.txt / .csv / .json</strong> 再匯入。",
+              "warn"
+            );
+            return;
+          }
+          const lines = text.split(/
+?
+/).map(l => l.trim()).filter(l => l.length > 1);
+          const items = lines.slice(0, 40).map((l, idx) => parseLineToItem(l, idx));
+          setFileStatus(`已從 PDF 擷取文字並整理出 ${items.length} 筆預覽項目（匯入後可再微調時間與天數）。`, "info");
+          renderPreview(items);
+        } else {
+          setFileStatus("不支援此副檔名，請選擇 <strong>.pdf</strong>、<strong>.json</strong>、<strong>.csv</strong>、<strong>.txt</strong> 或 <strong>.md</strong>。", "warn");
+        }
+      } catch (err) {
+        setFileStatus(`解析失敗：${escapeHtml(err?.message || "檔案格式無法辨識")}。建議改用「✍️ 文字 / 截圖快貼」或下載範例檔對照格式。`, "warn");
+      }
+    }
+
+    function parseCsvToItems(csvText) {
+      const rows = csvText.split(/
+?
+/).map(r => r.trim()).filter(Boolean);
+      if (!rows.length) return [];
+      const firstCells = splitCsvLine(rows[0]).map(c => c.toLowerCase());
+      const hasHeader = firstCells.some(c => ["day", "time", "title", "日期", "天數", "時間", "行程"].includes(c));
+      const dataRows = hasHeader ? rows.slice(1) : rows;
+      return dataRows.map((row, idx) => {
+        const cols = splitCsvLine(row);
+        const dayNum = cols[0] && /^\d+$/.test(cols[0].trim()) ? parseInt(cols[0].trim(), 10) : null;
+        const time = (cols[1] || "待定").trim() || "待定";
+        const title = (cols[2] || `匯入行程 ${idx + 1}`).trim();
+        const tag = (cols[3] || "匯入行程").trim() || "匯入行程";
+        const note = (cols[4] || "").trim();
+        return { dayNum, time, title, tag, note, isAnchor: false, done: false, transit: null };
+      });
+    }
+
+    function splitCsvLine(line) {
+      const result = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === "," && !inQuotes) {
+          result.push(cur);
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur);
+      return result;
+    }
+
+    async function loadPdfJsLib() {
+      if (window.pdfjsLib) return window.pdfjsLib;
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("目前無法載入 pdf.js（可能處於離線或網路受限狀態）"));
+        document.head.appendChild(script);
+      });
+      if (!window.pdfjsLib) throw new Error("pdf.js 初始化失敗");
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      return window.pdfjsLib;
+    }
+
+    async function extractPdfText(file) {
+      const pdfjsLib = await loadPdfJsLib();
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      let fullText = "";
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const linesMap = new Map();
+        for (const item of content.items) {
+          if (!item.str) continue;
+          const y = Math.round(item.transform[5]);
+          const x = item.transform[4];
+          if (!linesMap.has(y)) linesMap.set(y, []);
+          linesMap.get(y).push({ x, str: item.str });
+        }
+        const sortedYs = Array.from(linesMap.keys()).sort((a, b) => b - a);
+        for (const y of sortedYs) {
+          const lineStr = linesMap.get(y).sort((a, b) => a.x - b.x).map(o => o.str).join(" ").trim();
+          if (lineStr) fullText += lineStr + "
+";
+        }
+      }
+      return fullText;
+    }
+
+    // 範例檔下載
+    function downloadTextFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    document.getElementById("dl-sample-json-btn").addEventListener("click", () => {
+      const sample = {
+        items: [
+          { day: 1, time: "10:30", title: "那霸機場取車", tag: "交通", note: "確認ETC卡與車況拍照" },
+          { day: 2, time: "14:00", title: "沖繩美麗海水族館", tag: "景點", note: "留意黑潮之海餵食時間" }
+        ]
+      };
+      downloadTextFile("okinawa-itinerary-sample.json", JSON.stringify(sample, null, 2), "application/json");
+      showToast("已下載 JSON 範例檔");
+    });
+
+    document.getElementById("dl-sample-csv-btn").addEventListener("click", () => {
+      const csv = [
+        "day,time,title,tag,note",
+        '1,10:30,"那霸機場取車",交通,"確認ETC卡與車況拍照"',
+        '2,14:00,"沖繩美麗海水族館",景點,"留意黑潮之海餵食時間"'
+      ].join("\n");
+      downloadTextFile("okinawa-itinerary-sample.csv", csv, "text/csv;charset=utf-8");
+      showToast("已下載 CSV 範例檔");
+    });
+
+    document.getElementById("confirm-file-import-btn").addEventListener("click", () => {
+      const mode = document.getElementById("import-mode-select").value;
+      if (!state.pendingImportItems.length) return;
+      applyImportedItems(state.pendingImportItems, mode);
+      state.pendingImportItems = [];
+      document.getElementById("file-preview-container").style.display = "none";
+      setFileStatus("", "info");
+      document.getElementById("import-modal").classList.remove("open");
+    });
+
+    function applyImportedItems(items, mode = "merge") {
+      const fallbackDayIdx = state.activeDayIndex >= 1 ? state.activeDayIndex - 1 : 0;
+      const replacedDaySet = new Set();
+
+      items.forEach((raw, idx) => {
+        let targetIdx = fallbackDayIdx;
+        if (raw.dayNum && raw.dayNum >= 1) {
+          targetIdx = raw.dayNum - 1;
+          while (state.days.length <= targetIdx) {
+            const n = state.days.length + 1;
+            state.days.push({
+              id: `day-${n}`,
+              label: `第${n}天`,
+              date: `自訂 Day ${n}`,
+              theme: "匯入新增天數",
+              anchor: null,
+              items: []
+            });
+          }
+        }
+        const dayObj = state.days[targetIdx] || state.days[0];
+        if (mode === "replace" && !replacedDaySet.has(targetIdx)) {
+          dayObj.items = [];
+          replacedDaySet.add(targetIdx);
+        }
+        if (raw.isAnchor && !dayObj.anchor) {
+          dayObj.anchor = {
+            title: `${raw.time} ${raw.title}`,
+            tip: "由匯入資料自動標記的重點提醒"
+          };
+        }
+        dayObj.items.push({
+          id: `imp-${Date.now()}-${idx}`,
+          time: raw.time || "待定",
+          title: raw.title,
+          tag: raw.tag || "匯入行程",
+          note: raw.note || "",
+          done: false,
+          transit: raw.transit || null
+        });
+      });
+
+      state.activeTab = "itinerary";
+      state.activeDayIndex = fallbackDayIdx + 1;
+      saveState(`已匯入 ${items.length} 筆行程`);
+      showToast(`已成功匯入 ${items.length} 筆行程`);
+      render();
+    }
+
+    // 渲染主畫面
+    function render() {
+      document.getElementById("trip-title-display").textContent = state.tripTitle;
+      document.getElementById("room-code-text").textContent = `${state.roomCode} · ${state.members.length}人同步中`;
+      document.getElementById("open-tickets-btn").textContent = `票券 ${state.tickets.length}`;
+
+      const main = document.getElementById("main-content");
+      if (state.activeTab === "itinerary") {
+        renderItinerary(main);
+      } else if (state.activeTab === "menu") {
+        renderMenu(main);
+      } else if (state.activeTab === "lens") {
+        renderLens(main);
+      } else if (state.activeTab === "split") {
+        renderSplit(main);
+      }
+    }
+
+    function renderItinerary(container) {
+      const chipsHtml = [
+        `<button class="day-chip ${state.activeDayIndex === 0 ? "active" : ""}" data-day="0">
+          <span class="d-label">行前準備</span>
+          <span class="d-sub">行李/票/回國</span>
+        </button>`,
+        ...state.days.map((d, idx) => `
+          <button class="day-chip ${state.activeDayIndex === idx + 1 ? "active" : ""}" data-day="${idx + 1}">
+            <span class="d-label">${escapeHtml(d.label)}</span>
+            <span class="d-sub">${escapeHtml(d.date)}</span>
+          </button>
+        `)
+      ].join("");
+
+      const topBarHtml = `
+        <div class="day-strip">${chipsHtml}</div>
+        <div class="btn-row">
+          <button type="button" class="action-btn primary" id="open-paste-modal-btn">＋ 匯入行程</button>
+          <button type="button" class="action-btn" id="open-file-modal-btn">📂 匯入行程檔案</button>
+        </div>
+      `;
+
+      if (state.activeDayIndex === 0) {
+        container.innerHTML = topBarHtml + `
+          <div class="card">
+            <h3 style="margin:0 0 8px;font-size:16px;">行前準備清單</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${state.preChecklist.map(c => `
+                <label class="check-row">
+                  <input type="checkbox" class="pre-chk" data-id="${c.id}" ${c.done ? "checked" : ""} />
+                  <span style="font-size:13px;${c.done ? "text-decoration:line-through;color:var(--muted);" : ""}">${escapeHtml(c.text)}</span>
+                </label>
+              `).join("")}
+            </div>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 8px;font-size:16px;">回國前確認清單</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${state.postChecklist.map(c => `
+                <label class="check-row">
+                  <input type="checkbox" class="post-chk" data-id="${c.id}" ${c.done ? "checked" : ""} />
+                  <span style="font-size:13px;${c.done ? "text-decoration:line-through;color:var(--muted);" : ""}">${escapeHtml(c.text)}</span>
+                </label>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      } else {
+        const day = state.days[state.activeDayIndex - 1] || state.days[0];
+        const anchorHtml = day.anchor ? `
+          <div class="card anchor-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="anchor-badge">硬性時間鎖定點提醒</span>
+              <span style="font-size:11px;font-weight:700;color:var(--warn);">準時關卡</span>
+            </div>
+            <div style="font-size:15px;font-weight:800;margin-top:2px;">${escapeHtml(day.anchor.title)}</div>
+            <div style="font-size:13px;color:#9a3412;font-weight:600;margin-top:4px;">👉 ${escapeHtml(day.anchor.tip)}</div>
+          </div>
+        ` : "";
+
+        const itemsHtml = day.items.length ? day.items.map(item => `
+          <div class="item-card ${item.done ? "done" : ""}">
+            <div class="item-top">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="time-pill">${escapeHtml(item.time)}</span>
+                <span class="tag-pill">${escapeHtml(item.tag)}</span>
+              </div>
+              <button type="button" class="action-btn toggle-done-btn" data-id="${item.id}">${item.done ? "已打勾" : "打勾"}</button>
+            </div>
+            <div class="item-title">${escapeHtml(item.title)}</div>
+            ${item.note ? `<div class="item-note">${escapeHtml(item.note)}</div>` : ""}
+            ${item.transit ? `
+              <div class="transit-box">
+                <div>
+                  <div><strong>${escapeHtml(item.transit.text)}</strong></div>
+                  ${item.transit.note ? `<div style="margin-top:2px;">${escapeHtml(item.transit.note)}</div>` : ""}
+                </div>
+                <button type="button" class="action-btn nav-toast-btn" data-place="${escapeHtml(item.title)}">導航 ↗</button>
+              </div>
+            ` : ""}
+          </div>
+        `).join("") : `<div class="card item-note">這一天目前還沒有行程，點上方「＋ 匯入行程」或「📂 匯入行程檔案」即可加入。</div>`;
+
+        container.innerHTML = topBarHtml + `
+          <div class="card" style="padding:12px 14px;">
+            <div style="font-size:12px;color:var(--muted);">${escapeHtml(day.label)} · ${escapeHtml(day.date)}</div>
+            <div style="font-size:16px;font-weight:800;margin-top:2px;">${escapeHtml(day.theme)}</div>
+          </div>
+          ${anchorHtml}
+          ${itemsHtml}
+        `;
+      }
+
+      container.querySelectorAll(".day-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          state.activeDayIndex = parseInt(chip.dataset.day, 10);
+          saveState();
+          render();
+        });
+      });
+
+      document.getElementById("open-paste-modal-btn").addEventListener("click", () => openImportModal("paste"));
+      document.getElementById("open-file-modal-btn").addEventListener("click", () => openImportModal("file"));
+
+      container.querySelectorAll(".pre-chk").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const row = state.preChecklist.find(x => x.id === chk.dataset.id);
+          if (row) row.done = chk.checked;
+          saveState("行李清單已同步");
+          render();
+        });
+      });
+
+      container.querySelectorAll(".post-chk").forEach(chk => {
+        chk.addEventListener("change", () => {
+          const row = state.postChecklist.find(x => x.id === chk.dataset.id);
+          if (row) row.done = chk.checked;
+          saveState("回國確認已同步");
+          render();
+        });
+      });
+
+      container.querySelectorAll(".toggle-done-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          for (const d of state.days) {
+            const target = d.items.find(i => i.id === btn.dataset.id);
+            if (target) {
+              target.done = !target.done;
+              break;
+            }
+          }
+          saveState("行程狀態已更新");
+          render();
+        });
+      });
+
+      container.querySelectorAll(".nav-toast-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const q = encodeURIComponent(btn.dataset.place || "沖繩");
+          window.open(`https://www.google.com/maps/search/?api=1&query=${q}`, "_blank", "noopener");
+        });
+      });
+    }
+
+    function isMenuFlagged(item) {
+      for (const f of state.activeDiet) {
+        if (f === "不吃牛" && item.tags.includes("牛肉")) return true;
+        if (f === "不吃豬" && item.tags.includes("豬肉")) return true;
+        if (f === "不含酒" && item.tags.includes("酒精")) return true;
+        if (f === "全素" && !item.tags.includes("蔬菜")) return true;
+      }
+      return false;
+    }
+
+    function renderMenu(container) {
+      container.innerHTML = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <h3 style="margin:0;font-size:16px;">多頁菜單辨識與飲食篩選</h3>
+            <button type="button" class="action-btn accent" id="open-big-order-btn">大字點餐卡</button>
+          </div>
+          <div class="item-note" style="margin:6px 0 10px;">勾選忌口條件後，不符合的餐點會自動標示提醒：</div>
+          <div class="filter-chips">
+            ${state.dietFilters.map(f => {
+              const active = state.activeDiet.includes(f);
+              return `<button type="button" class="filter-chip ${active ? "active" : ""}" data-diet="${escapeHtml(f)}">${active ? "✓ " : ""}${escapeHtml(f)}</button>`;
+            }).join("")}
+          </div>
+        </div>
+        ${state.menuItems.map(m => {
+          const flagged = isMenuFlagged(m);
+          return `
+            <div class="menu-item ${flagged ? "flagged" : ""}">
+              <div class="item-top">
+                <strong style="font-size:15px;">${escapeHtml(m.zh)}（${escapeHtml(m.price)}）</strong>
+                <span class="tag-pill" style="${flagged ? "background:#fee2e2;color:#b91c1c;" : ""}">${flagged ? "⚠️ 留意忌口" : "可參考"}</span>
+              </div>
+              <div style="font-size:12px;color:#475569;">${escapeHtml(m.jp)}</div>
+              <div class="item-note">${escapeHtml(m.desc)}</div>
+            </div>
+          `;
+        }).join("")}
+      `;
+
+      container.querySelectorAll(".filter-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          const d = chip.dataset.diet;
+          if (state.activeDiet.includes(d)) {
+            state.activeDiet = state.activeDiet.filter(x => x !== d);
+          } else {
+            state.activeDiet.push(d);
+          }
+          saveState();
+          render();
+        });
+      });
+
+      document.getElementById("open-big-order-btn").addEventListener("click", () => {
+        const dietText = state.activeDiet.length ? state.activeDiet.join("、") : "無特殊忌口";
+        document.getElementById("info-modal-title").textContent = "店員視角 · 大字點餐卡";
+        document.getElementById("info-modal-body").innerHTML = `
+          <div class="big-card-text">
+            <div>すみません、これをお願いします！</div>
+            <div style="font-size:16px;margin-top:8px;color:#92400e;">忌口提示：${escapeHtml(dietText)}</div>
+          </div>
+          <div class="item-note" style="margin-top:10px;text-align:center;">可將螢幕調亮後直接出示給店員確認</div>
+        `;
+        document.getElementById("info-modal").classList.add("open");
+      });
+    }
+
+    function renderLens(container) {
+      container.innerHTML = `
+        <div class="card">
+          <h3 style="margin:0 0 6px;font-size:16px;">AI 拍照識景導覽</h3>
+          <div class="item-note" style="margin-bottom:10px;">輸入景點名稱或拍照／選圖，快速查看歷史背景與旅遊提醒：</div>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="lens-query-input" placeholder="例如：首里城、美國村、古宇利島" />
+            <button type="button" class="action-btn primary" id="lens-search-btn" style="white-space:nowrap;">查詢導覽</button>
+          </div>
+        </div>
+        ${state.lensHistory.map(h => `
+          <div class="card">
+            <div style="font-size:15px;font-weight:700;">${escapeHtml(h.title)}</div>
+            <div class="item-note" style="margin-top:6px;">${escapeHtml(h.summary)}</div>
+          </div>
+        `).join("")}
+      `;
+
+      document.getElementById("lens-search-btn").addEventListener("click", () => {
+        const q = document.getElementById("lens-query-input").value.trim();
+        if (!q) {
+          showToast("請輸入景點名稱");
+          return;
+        }
+        state.lensHistory.unshift({
+          title: `${q} 導覽筆記`,
+          summary: `已記錄「${q}」的現場導覽重點：建議先確認開放時間、步行路線與周邊停車位置，並留意當日天氣變化。`
+        });
+        saveState("識景筆記已更新");
+        render();
+      });
+    }
+
+    function renderSplit(container) {
+      const totalJpy = state.expenses.reduce((sum, e) => sum + (Number(e.jpy) || 0), 0);
+      const totalTwd = Math.round(totalJpy * state.fxRate);
+
+      container.innerHTML = `
+        <div class="card">
+          <div style="font-size:12px;color:var(--muted);">目前累計花費（匯率 ${state.fxRate}）</div>
+          <div style="font-size:22px;font-weight:800;margin-top:2px;">¥${totalJpy.toLocaleString()} <span style="font-size:14px;color:var(--muted);font-weight:600;">(約 NT$ ${totalTwd.toLocaleString()})</span></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 8px;font-size:15px;">新增一筆花費</h3>
+          <input type="text" id="exp-title" placeholder="項目名稱（例如：晚餐燒肉）" style="margin-bottom:8px;" />
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <input type="number" id="exp-jpy" placeholder="日圓金額（¥）" style="flex:1;" />
+            <select id="exp-payer" style="width:110px;">
+              ${state.members.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}付</option>`).join("")}
+            </select>
+          </div>
+          <button type="button" class="action-btn primary" id="add-exp-btn">加入記帳</button>
+        </div>
+        ${state.expenses.map(e => `
+          <div class="item-card">
+            <div class="item-top">
+              <strong>${escapeHtml(e.title)}</strong>
+              <span class="time-pill">¥${Number(e.jpy).toLocaleString()}</span>
+            </div>
+            <div class="item-note">由「${escapeHtml(e.payer)}」先付 · ${escapeHtml(e.splitWith.join("、"))} 平均分攤</div>
+          </div>
+        `).join("")}
+      `;
+
+      document.getElementById("add-exp-btn").addEventListener("click", () => {
+        const title = document.getElementById("exp-title").value.trim();
+        const jpy = parseFloat(document.getElementById("exp-jpy").value);
+        const payer = document.getElementById("exp-payer").value;
+        if (!title || !jpy || jpy <= 0) {
+          showToast("請輸入有效項目與日圓金額");
+          return;
+        }
+        state.expenses.unshift({
+          id: `e-${Date.now()}`,
+          title,
+          jpy,
+          payer,
+          splitWith: [...state.members]
+        });
+        saveState("記帳已同步");
+        showToast("已新增花費紀錄");
+        render();
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
