@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Client-side PDF.js for extracting text from text-based PDFs (flight/hotel/itinerary PDFs) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -459,22 +461,87 @@
          MODAL C: 匯入行程面板 (Import Itinerary Modal)
     ========================================================= -->
     <div id="import-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-cream w-full rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5 animate-fade-up">
+      <div class="bg-cream w-full rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5 max-h-[90%] overflow-y-auto animate-fade-up">
         <div class="flex items-center justify-between">
           <div>
-            <span class="text-[10px] font-extrabold text-coral uppercase">AI SMART PARSER</span>
+            <span class="text-[10px] font-extrabold text-coral uppercase">AI SMART PARSER & FILE IMPORT</span>
             <h3 class="text-lg font-extrabold text-ocean">匯入行程與自動設定提醒</h3>
           </div>
           <button onclick="closeImportModal()" class="w-8 h-8 rounded-full bg-slate-200/80 text-slate-600 flex items-center justify-center font-bold">✕</button>
         </div>
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-muted">貼上旅遊筆記（自動辨識交通時間與訂位提醒）：</span>
-          <button onclick="fillSampleImportText()" class="text-[11px] font-bold text-coral underline">填入範例</button>
+
+        <!-- 匯入模式切換：快速文字／截圖 vs 上傳行程檔案 -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-200/70 p-1 rounded-2xl">
+          <button type="button" id="import-mode-text-btn" onclick="switchImportMode('text')" class="py-2 rounded-xl text-xs font-extrabold transition bg-white text-ocean shadow-2xs">
+            ✍️ 文字 / 截圖快貼
+          </button>
+          <button type="button" id="import-mode-file-btn" onclick="switchImportMode('file')" class="py-2 rounded-xl text-xs font-extrabold transition text-muted hover:text-ocean">
+            📂 匯入行程檔案
+          </button>
         </div>
-        <textarea id="raw-itinerary-input" rows="4" placeholder="例如：18:30 琉球の牛 燒肉訂位（幫我提醒）、14:00 美國村逛街..." class="w-full rounded-2xl border border-slate-200 bg-white p-3 text-xs leading-relaxed focus:outline-none focus:border-coral"></textarea>
-        <button onclick="runItineraryImport()" class="w-full bg-ocean text-white font-bold text-xs py-3.5 rounded-2xl shadow-md">
-          ✨ AI 匯入並建立時間軸
-        </button>
+
+        <!-- 模式 1：文字 / 截圖快速匯入 -->
+        <div id="import-panel-text" class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-muted">貼上旅遊筆記（自動辨識交通時間與訂位提醒）：</span>
+            <button type="button" onclick="fillSampleImportText()" class="text-[11px] font-bold text-coral underline">填入範例</button>
+          </div>
+        <!-- 模式 2：上傳本機行程檔案 (.pdf, .json, .csv, .txt, .md) -->
+        <div id="import-panel-file" class="hidden space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-[11px] font-bold text-muted">支援 PDF / JSON / CSV / TXT / MD 檔案</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="downloadSampleItineraryFile('json')" class="text-[10px] font-extrabold bg-white text-ocean border border-slate-200 hover:border-coral px-2.5 py-1 rounded-lg transition">
+                ⬇ 下載 JSON 範本
+              </button>
+              <button type="button" onclick="downloadSampleItineraryFile('csv')" class="text-[10px] font-extrabold bg-white text-ocean border border-slate-200 hover:border-coral px-2.5 py-1 rounded-lg transition">
+                ⬇ 下載 CSV 範本
+              </button>
+            </div>
+          </div>
+
+          <!-- 檔案選擇區 (相容 Android Chrome 與 iPhone Safari) -->
+          <label class="cursor-pointer block bg-white border-2 border-dashed border-slate-300 hover:border-coral rounded-2xl p-4 text-center transition">
+            <div class="text-xl">📄</div>
+            <div id="import-file-label" class="text-xs font-extrabold text-ocean mt-1">點擊選擇行程檔案（.pdf, .json, .csv, .txt, .md）</div>
+            <div class="text-[10px] text-muted mt-0.5">支援文字型 PDF（航班/訂房/行程表）與表格文字檔，自動解析天數、時間與提醒</div>
+            <input id="itinerary-file-input" type="file" accept=".pdf,.json,.csv,.txt,.md,application/pdf,application/json,text/csv,text/plain,text/markdown" onchange="handleItineraryFileSelect(event)" class="hidden" />
+          </label>
+
+          <!-- PDF 解析狀態 / 掃描檔提示區 -->
+          <div id="file-import-status-box" class="hidden bg-amberSoft border border-amber-300 text-amber-950 rounded-2xl p-3 text-[11px] leading-relaxed space-y-1">
+            <div id="file-import-status-title" class="font-extrabold"></div>
+            <div id="file-import-status-msg" class="text-amber-900/90"></div>
+          </div>
+
+          <!-- 解析結果預覽與合併/覆蓋選項 -->
+          <div id="file-import-preview-box" class="hidden bg-white rounded-2xl p-3 border border-slate-200/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-ocean" id="file-preview-summary">已解析 0 筆行程</span>
+              <span class="text-[10px] font-bold text-mint bg-emerald-50 px-2 py-0.5 rounded-full">預覽確認</span>
+            </div>
+
+            <div class="flex items-center gap-2 text-[11px] font-bold text-ocean">
+              <span>套用方式：</span>
+              <label class="flex items-center gap-1 cursor-pointer">
+                <input type="radio" name="file-apply-mode" value="merge" checked class="text-coral focus:ring-coral" />
+                <span>合併加入現有行程</span>
+              </label>
+              <label class="flex items-center gap-1 cursor-pointer">
+                <input type="radio" name="file-apply-mode" value="replace" class="text-coral focus:ring-coral" />
+                <span>覆蓋對應天數</span>
+              </label>
+            </div>
+
+            <div id="file-preview-items" class="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+              <!-- JS 動態渲染預覽項目 -->
+            </div>
+
+            <button type="button" onclick="applyParsedItineraryFile()" class="w-full bg-coral hover:bg-coral/90 text-white font-extrabold text-xs py-3 rounded-2xl shadow-md transition">
+              ✓ 確認匯入到行程時間軸
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -572,6 +639,9 @@
     // ==========================================
     // 1. 全域狀態與沖繩實戰資料庫
     // ==========================================
+    const STORAGE_KEY = 'tripmate_lite_okinawa_v1_state';
+    let parsedFilePreview = null;
+
     let currencyState = {
       code: 'JPY',
       symbol: '¥',
@@ -759,6 +829,40 @@
         ]
       }
     ];
+
+    function persistAppState() {
+      try {
+        const payload = {
+          activePhase,
+          prepChecklists,
+          itineraryDays,
+          preReturnChecklist,
+          expenses,
+          members
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.warn('localStorage 儲存失敗:', err);
+      }
+    }
+
+    function loadPersistedAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.prepChecklists) prepChecklists = saved.prepChecklists;
+        if (saved.itineraryDays && Object.keys(saved.itineraryDays).length > 0) {
+          itineraryDays = saved.itineraryDays;
+        }
+        if (saved.preReturnChecklist) preReturnChecklist = saved.preReturnChecklist;
+        if (saved.expenses) expenses = saved.expenses;
+        if (saved.members) members = saved.members;
+        if (saved.activePhase) activePhase = saved.activePhase;
+      } catch (err) {
+        console.warn('localStorage 讀取失敗:', err);
+      }
+    }
 
     // 菜單資料與飲食禁忌篩選器
     let menuPages = [
@@ -1062,13 +1166,25 @@
     // 4. TAB 1: 行程 (行前準備 + Day 1~3 + 回國前確認)
     // ==========================================
     function renderItineraryStage() {
+      const dayKeys = Object.keys(itineraryDays).sort((a, b) => {
+        const numA = parseInt(a.replace(/\D/g, ''), 10) || 99;
+        const numB = parseInt(b.replace(/\D/g, ''), 10) || 99;
+        return numA - numB;
+      });
+
       const phases = [
         { id: 'prep', title: '行前準備', sub: '行李/票券' },
-        { id: 'day1', title: 'Day 1', sub: '10/15' },
-        { id: 'day2', title: 'Day 2', sub: '10/16' },
-        { id: 'day3', title: 'Day 3', sub: '10/17' },
+        ...dayKeys.map((key, idx) => ({
+          id: key,
+          title: itineraryDays[key].label || `Day ${idx + 1}`,
+          sub: itineraryDays[key].date || '自訂天數'
+        })),
         { id: 'return', title: '回國前確認', sub: '收尾檢查' }
       ];
+
+      if (activePhase !== 'prep' && activePhase !== 'return' && !itineraryDays[activePhase]) {
+        activePhase = dayKeys[0] || 'day1';
+      }
 
       document.getElementById('phase-tabs').innerHTML = phases.map(p => {
         const active = p.id === activePhase;
@@ -1270,6 +1386,7 @@
 
     function selectPhase(phaseId) {
       activePhase = phaseId;
+      persistAppState();
       renderItineraryStage();
     }
 
@@ -1278,6 +1395,7 @@
       const item = list.find(i => i.id === id);
       if (item) {
         item.done = !item.done;
+        persistAppState();
         renderItineraryStage();
         if (type === 'shared') showToast(`已同步更新共用行李「${item.text}」`);
       }
@@ -1287,6 +1405,7 @@
       const item = preReturnChecklist[gIdx].items.find(i => i.id === id);
       if (item) {
         item.done = !item.done;
+        persistAppState();
         renderItineraryStage();
       }
     }
@@ -1295,6 +1414,7 @@
       const item = itineraryDays[activePhase].items.find(i => i.id === itemId);
       if (item) {
         item.done = !item.done;
+        persistAppState();
         renderItineraryStage();
       }
     }
@@ -1306,17 +1426,44 @@
         if (item.isHardAnchor && !item.leaveAlert) {
           item.leaveAlert = `請於 ${item.time} 前準時抵達（系統已計入前一站移動時間）`;
         }
+        persistAppState();
         renderItineraryStage();
         showToast(item.isHardAnchor ? `⏰ 已將「${item.title}」設為硬性時間提醒` : '已取消硬性時間提醒');
       }
     }
 
-    // 匯入行程 Modal
-    function openImportModal() { document.getElementById('import-modal').classList.remove('hidden'); }
-    function closeImportModal() { document.getElementById('import-modal').classList.add('hidden'); }
+    // 匯入行程 Modal (支援文字快貼 + 匯入本機檔案)
+    function openImportModal() {
+      switchImportMode('text');
+      document.getElementById('import-modal').classList.remove('hidden');
+    }
+    function closeImportModal() {
+      document.getElementById('import-modal').classList.add('hidden');
+    }
+
+    function switchImportMode(mode) {
+      const textBtn = document.getElementById('import-mode-text-btn');
+      const fileBtn = document.getElementById('import-mode-file-btn');
+      const textPanel = document.getElementById('import-panel-text');
+      const filePanel = document.getElementById('import-panel-file');
+
+      if (mode === 'file') {
+        fileBtn.className = 'py-2 rounded-xl text-xs font-extrabold transition bg-white text-ocean shadow-2xs';
+        textBtn.className = 'py-2 rounded-xl text-xs font-extrabold transition text-muted hover:text-ocean';
+        filePanel.classList.remove('hidden');
+        textPanel.classList.add('hidden');
+      } else {
+        textBtn.className = 'py-2 rounded-xl text-xs font-extrabold transition bg-white text-ocean shadow-2xs';
+        fileBtn.className = 'py-2 rounded-xl text-xs font-extrabold transition text-muted hover:text-ocean';
+        textPanel.classList.remove('hidden');
+        filePanel.classList.add('hidden');
+      }
+    }
+
     function fillSampleImportText() {
       document.getElementById('raw-itinerary-input').value = '17:30 暖暮拉麵 牧志店晚餐\n20:00 唐吉訶德國際通店免稅採購（記得帶護照）';
     }
+
     function runItineraryImport() {
       const text = document.getElementById('raw-itinerary-input').value.trim();
       if (!text) {
@@ -1336,9 +1483,442 @@
         transitNext: null
       });
       document.getElementById('raw-itinerary-input').value = '';
+      persistAppState();
       closeImportModal();
       renderItineraryStage();
       showToast('✨ 已將文字解析加入當日時間軸並同步給旅伴！');
+    }
+
+    function downloadSampleItineraryFile(type) {
+      let content = '';
+      let filename = '';
+      let mime = '';
+
+      if (type === 'csv') {
+        filename = 'okinawa-itinerary-sample.csv';
+        mime = 'text/csv;charset=utf-8;';
+        content = [
+          'day,time,title,tag,note,hardAnchor,transitMode,transitRoute,transitTip',
+          'Day 1,20:30,國際通唐吉訶德免稅採購,免稅購物,帶護照辦理免稅，注意液體與行動電源分裝,true,🚗 自駕約 15 分鐘,走國道 58 號返回飯店,記得留好免稅密封袋'
+        ].join('\n');
+      } else {
+        filename = 'okinawa-itinerary-sample.json';
+        mime = 'application/json;charset=utf-8;';
+        content = JSON.stringify({
+          tripTitle: '2026 沖繩自駕小旅行',
+          items: [
+            {
+              day: 'Day 1',
+              time: '20:30',
+              title: '國際通唐吉訶德免稅採購',
+              tag: '免稅購物',
+              note: '帶護照辦理免稅，注意液體與行動電源分裝',
+              isHardAnchor: true,
+              leaveAlert: '20:10 前準備出發前往採購',
+              transitNext: {
+                mode: '🚗 自駕約 15 分鐘',
+                route: '走國道 58 號返回飯店',
+                tip: '免稅商品出境前請勿拆封'
+              }
+            }
+          ]
+        }, null, 2);
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`已下載 ${filename}`);
+    }
+
+    function normalizeDayKey(rawDay) {
+      const fallbackDay = ['prep', 'return'].includes(activePhase) ? 'day1' : activePhase;
+      if (!rawDay) return fallbackDay;
+      const match = String(rawDay).match(/(\d+)/);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        if (num > 0) return `day${num}`;
+      }
+      return fallbackDay;
+    }
+
+    function parseBooleanFlag(val) {
+      if (typeof val === 'boolean') return val;
+      if (typeof val === 'number') return val === 1;
+      if (typeof val === 'string') {
+        const clean = val.trim().toLowerCase();
+        return ['true', 'yes', 'y', '1', '是', '提醒'].includes(clean);
+      }
+      return false;
+    }
+
+    function parseCsvLines(csvText) {
+      const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) return [];
+
+      const splitRow = (line) => {
+        const cols = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if (ch === ',' && !inQuotes) {
+            cols.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      };
+
+      const firstCols = splitRow(lines[0]).map(c => c.toLowerCase());
+      const hasHeader = firstCols.includes('title') || firstCols.includes('time') || firstCols.includes('day');
+      const dataRows = hasHeader ? lines.slice(1) : lines;
+
+      return dataRows.map((row, idx) => {
+        const cols = splitRow(row);
+        if (hasHeader) {
+          const obj = {};
+          firstCols.forEach((h, i) => { obj[h] = cols[i] || ''; });
+          const transitNext = (obj.transitmode || obj.transit_mode)
+            ? {
+                mode: obj.transitmode || obj.transit_mode,
+                route: obj.transitroute || obj.transit_route || '依導航路線行駛',
+                tip: obj.transittip || obj.transit_tip || '注意路況與停車資訊'
+              }
+            : null;
+          return {
+            dayKey: normalizeDayKey(obj.day),
+            time: (obj.time || '12:00').slice(0, 5),
+            title: obj.title || `匯入行程 ${idx + 1}`,
+            tag: obj.tag || obj.category || '檔案匯入',
+            note: obj.note || obj.desc || '',
+            isHardAnchor: parseBooleanFlag(obj.hardanchor || obj.ishardanchor || obj.alert),
+            transitNext
+          };
+        }
+
+        return {
+          dayKey: normalizeDayKey(cols[0]),
+          time: (cols[1] || '12:00').slice(0, 5),
+          title: cols[2] || `匯入行程 ${idx + 1}`,
+          tag: cols[3] || '檔案匯入',
+          note: cols[4] || '',
+          isHardAnchor: parseBooleanFlag(cols[5]),
+          transitNext: null
+        };
+      });
+    }
+
+    function parseTextOrMarkdownLines(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let currentDayKey = normalizeDayKey('');
+      const results = [];
+
+      lines.forEach((line, idx) => {
+        const dayHeaderMatch = line.match(/^(?:#+\s*)?(?:day\s*(\d+)|第\s*(\d+)\s*天)/i);
+        if (dayHeaderMatch && line.length < 36) {
+          const num = parseInt(dayHeaderMatch[1] || dayHeaderMatch[2], 10);
+          if (num > 0) {
+            currentDayKey = `day${num}`;
+            return;
+          }
+        }
+
+        // 支援常見 PDF 航班/訂房/時間行格式（例如 08:15、14:00、18:30 或 CI120 / 飯店入住）
+        const cleaned = line.replace(/^[-*•\d.]+\s*/, '');
+        const timeMatch = cleaned.match(/\b(\d{1,2}:\d{2})\b/);
+        const time = timeMatch ? timeMatch[1].padStart(5, '0') : '12:00';
+        const rest = timeMatch ? cleaned.replace(timeMatch[0], '').replace(/^[\s\-–—:：]+/, '').trim() : cleaned;
+        if (!rest) return;
+
+        const parts = rest.split(/[｜|]/).map(s => s.trim()).filter(Boolean);
+        let inferredTag = parts[1] || '檔案匯入';
+        if (!parts[1]) {
+          if (/航班|機票|flight|ci\d+|br\d+|mm\d+|it\d+|起飛|抵達/i.test(rest)) inferredTag = '航班憑證';
+          else if (/飯店|旅館|酒店|hotel|check-?in|check-?out|入住|退房/i.test(rest)) inferredTag = '住宿安排';
+          else if (/租車|取車|還車|car|ots|加油/i.test(rest)) inferredTag = '自駕交通';
+          else if (/訂位|餐廳|燒肉|拉麵|晚餐|午餐|早餐/i.test(rest)) inferredTag = '餐飲預約';
+        }
+
+        const isHardAnchor = /提醒|訂位|還車|起飛|登機|check-?in|check-?out|航班|預約/i.test(rest);
+
+        results.push({
+          dayKey: currentDayKey,
+          time,
+          title: (parts[0] || `行程 ${idx + 1}`).slice(0, 30),
+          tag: inferredTag,
+          note: parts[2] || rest,
+          isHardAnchor,
+          transitNext: null
+        });
+      });
+
+      return results;
+    }
+
+    function setFileImportStatus(title, msg, isError = true) {
+      const box = document.getElementById('file-import-status-box');
+      const titleEl = document.getElementById('file-import-status-title');
+      const msgEl = document.getElementById('file-import-status-msg');
+      if (!title && !msg) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.className = isError
+        ? 'bg-amberSoft border border-amber-300 text-amber-950 rounded-2xl p-3 text-[11px] leading-relaxed space-y-1'
+        : 'bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-2xl p-3 text-[11px] leading-relaxed space-y-1';
+      titleEl.textContent = title;
+      msgEl.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    async function extractTextFromPdfFile(file) {
+      const pdfjsLib = window.pdfjsLib || window['pdfjs-dist/build/pdf'];
+      if (!pdfjsLib || typeof pdfjsLib.getDocument !== 'function') {
+        throw new Error('PDF_LIB_UNAVAILABLE');
+      }
+      if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdfDoc = await loadingTask.promise;
+      const pageTexts = [];
+
+      for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+        const page = await pdfDoc.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        // 依 y 座標由上到下、x 座標由左到右重建行文，避免多欄/票券文字錯亂
+        const items = (textContent.items || []).filter(it => it && typeof it.str === 'string' && it.str.trim() !== '');
+        items.sort((a, b) => {
+          const ay = a.transform ? a.transform[5] : 0;
+          const by = b.transform ? b.transform[5] : 0;
+          if (Math.abs(by - ay) > 4) return by - ay;
+          const ax = a.transform ? a.transform[4] : 0;
+          const bx = b.transform ? b.transform[4] : 0;
+          return ax - bx;
+        });
+
+        const lines = [];
+        let currentLine = '';
+        let prevY = null;
+        for (const it of items) {
+          const y = it.transform ? it.transform[5] : 0;
+          if (prevY !== null && Math.abs(y - prevY) > 4) {
+            if (currentLine.trim()) lines.push(currentLine.trim());
+            currentLine = it.str.trim();
+          } else {
+            currentLine += (currentLine ? ' ' : '') + it.str.trim();
+          }
+          prevY = y;
+        }
+        if (currentLine.trim()) lines.push(currentLine.trim());
+        if (lines.length > 0) {
+          pageTexts.push(lines.join('\n'));
+        }
+      }
+
+      return {
+        numPages: pdfDoc.numPages,
+        text: pageTexts.join('\n')
+      };
+    }
+
+    async function handleItineraryFileSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      parsedFilePreview = null;
+      document.getElementById('file-import-preview-box').classList.add('hidden');
+      setFileImportStatus('', '');
+      document.getElementById('import-file-label').textContent = `已選擇：${file.name}`;
+
+      const lowerName = file.name.toLowerCase();
+      const isPdf = lowerName.endsWith('.pdf') || file.type === 'application/pdf';
+
+      if (isPdf) {
+        setFileImportStatus('⏳ 正在解析 PDF 文字內容...', `正在讀取「${file.name}」，請稍候。`, false);
+        try {
+          const { numPages, text } = await extractTextFromPdfFile(file);
+          const trimmed = (text || '').trim();
+          if (!trimmed) {
+            setFileImportStatus(
+              '⚠️ 這份 PDF 似乎是掃描檔或純圖片（無可選取文字）',
+              `已讀取 ${numPages} 頁但未偵測到內嵌文字。建議將行程另存為 .txt / .csv / .json 檔案匯入，或切到「✍️ 文字 / 截圖快貼」直接貼上行程文字。`,
+              true
+            );
+            showToast('偵測到掃描/圖片型 PDF，請改用文字/CSV/JSON 或快貼');
+            return;
+          }
+
+          const items = parseTextOrMarkdownLines(trimmed);
+          if (!items.length) {
+            setFileImportStatus(
+              '⚠️ PDF 含文字但未能辨識出行程條目',
+              '建議整理成每行一筆（例如「Day 1」或「14:00 美國村逛街」）後存為 .txt/.csv/.json 匯入，或改用「✍️ 文字 / 截圖快貼」。',
+              true
+            );
+            showToast('PDF 中未解析出可匯入的行程項目');
+            return;
+          }
+
+          setFileImportStatus(
+            `✓ PDF 文字擷取成功（共 ${numPages} 頁）`,
+            '已自動擷取文字並整理為行程預覽，匯入前請確認時間、標題與天數是否符合需求。',
+            false
+          );
+          parsedFilePreview = { fileName: file.name, items };
+          renderFileImportPreview();
+          return;
+        } catch (err) {
+          console.error('解析 PDF 錯誤:', err);
+          if (err && err.message === 'PDF_LIB_UNAVAILABLE') {
+            setFileImportStatus(
+              '⚠️ 目前無法載入 PDF 解析元件（可能處於離線或網路受限環境）',
+              'PDF 解析需要載入 pdf.js 元件。離線或受限時，建議改上傳 .json / .csv / .txt / .md 檔案，或切到「✍️ 文字 / 截圖快貼」貼上文字。',
+              true
+            );
+          } else {
+            setFileImportStatus(
+              '⚠️ 無法讀取此 PDF 檔案（可能已加密或檔案損毀）',
+              '若 PDF 設有密碼保護，請先解除保護或匯出為 .txt / .csv / .json 檔案，亦可使用「✍️ 文字 / 截圖快貼」。',
+              true
+            );
+          }
+          showToast('PDF 讀取失敗，請改用文字/CSV/JSON 或快貼');
+          return;
+        }
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = (e) => {
+        try {
+          const rawText = String(e.target.result || '');
+          let items = [];
+
+          if (lowerName.endsWith('.json')) {
+            const jsonData = JSON.parse(rawText);
+            const arr = Array.isArray(jsonData) ? jsonData : (Array.isArray(jsonData.items) ? jsonData.items : []);
+            items = arr.map((item, idx) => ({
+              dayKey: normalizeDayKey(item.day || item.dayKey),
+              time: String(item.time || '12:00').slice(0, 5),
+              title: String(item.title || item.name || `匯入行程 ${idx + 1}`),
+              tag: String(item.tag || item.category || 'JSON 匯入'),
+              note: String(item.note || item.desc || ''),
+              isHardAnchor: Boolean(item.isHardAnchor || item.hardAnchor),
+              leaveAlert: item.leaveAlert || '',
+              transitNext: item.transitNext || null
+            }));
+          } else if (lowerName.endsWith('.csv')) {
+            items = parseCsvLines(rawText);
+          } else {
+            items = parseTextOrMarkdownLines(rawText);
+          }
+
+          if (!items.length) {
+            showToast('檔案中未解析出有效行程項目');
+            return;
+          }
+
+          parsedFilePreview = { fileName: file.name, items };
+          renderFileImportPreview();
+        } catch (err) {
+          console.error('解析行程檔案錯誤:', err);
+          showToast('檔案格式無法解析，請確認 JSON / CSV / 文字內容');
+        }
+      };
+
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function renderFileImportPreview() {
+      if (!parsedFilePreview) return;
+      const box = document.getElementById('file-import-preview-box');
+      const summary = document.getElementById('file-preview-summary');
+      const listEl = document.getElementById('file-preview-items');
+
+      box.classList.remove('hidden');
+      summary.textContent = `${parsedFilePreview.fileName}（共 ${parsedFilePreview.items.length} 筆）`;
+
+      listEl.innerHTML = parsedFilePreview.items.map(item => `
+        <div class="bg-cream rounded-xl p-2 border border-slate-200/70 flex items-center justify-between gap-2 text-[11px]">
+          <div class="min-w-0">
+            <span class="font-extrabold text-ocean">${item.dayKey.toUpperCase()} · ${item.time}</span>
+            <span class="font-bold text-slate-700 ml-1">${item.title}</span>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+            item.isHardAnchor ? 'bg-coralSoft text-coral' : 'bg-white text-muted border border-slate-200'
+          }">${item.isHardAnchor ? '🔔 提醒' : item.tag}</span>
+        </div>
+      `).join('');
+    }
+
+    function applyParsedItineraryFile() {
+      if (!parsedFilePreview || !parsedFilePreview.items.length) return;
+      const modeInput = document.querySelector('input[name="file-apply-mode"]:checked');
+      const applyMode = modeInput ? modeInput.value : 'merge';
+
+      const replacedDays = new Set();
+      let targetJumpPhase = null;
+
+      parsedFilePreview.items.forEach((pItem, idx) => {
+        const dKey = pItem.dayKey || 'day1';
+        if (!targetJumpPhase) targetJumpPhase = dKey;
+
+        if (!itineraryDays[dKey]) {
+          const dayNum = parseInt(dKey.replace(/\D/g, ''), 10) || (Object.keys(itineraryDays).length + 1);
+          itineraryDays[dKey] = {
+            label: `Day ${dayNum}`,
+            date: '匯入天數',
+            theme: '自訂匯入行程',
+            items: []
+          };
+        }
+
+        if (applyMode === 'replace' && !replacedDays.has(dKey)) {
+          itineraryDays[dKey].items = [];
+          replacedDays.add(dKey);
+        }
+
+        itineraryDays[dKey].items.push({
+          id: Date.now() + idx,
+          time: pItem.time,
+          title: pItem.title,
+          tag: pItem.tag,
+          isHardAnchor: pItem.isHardAnchor,
+          leaveAlert: pItem.leaveAlert || (pItem.isHardAnchor ? `請於 ${pItem.time} 前準時抵達` : ''),
+          note: pItem.note || '由行程檔案匯入',
+          done: false,
+          transitNext: pItem.transitNext || null
+        });
+      });
+
+      if (targetJumpPhase) {
+        activePhase = targetJumpPhase;
+      }
+
+      persistAppState();
+      parsedFilePreview = null;
+      document.getElementById('itinerary-file-input').value = '';
+      document.getElementById('import-file-label').textContent = '點擊選擇行程檔案（.pdf, .json, .csv, .txt, .md）';
+      setFileImportStatus('', '');
+      document.getElementById('file-import-preview-box').classList.add('hidden');
+      closeImportModal();
+      renderItineraryStage();
+      showToast(`已${applyMode === 'replace' ? '覆蓋' : '合併'}匯入行程並儲存至本機！`);
     }
 
     // ==========================================
@@ -1859,6 +2439,7 @@
     // 8. 初始化
     // ==========================================
     window.addEventListener('DOMContentLoaded', () => {
+      loadPersistedAppState();
       renderTicketsList();
       renderItineraryStage();
       renderMenuSection();
