@@ -1461,6 +1461,7 @@
               `).join("")}
             </div>
           </div>
+          ${renderUnifiedSyncCard("itinerary")}
         `;
       } else {
         const day = state.days[state.activeDayIndex - 1] || state.days[0];
@@ -1505,6 +1506,7 @@
           </div>
           ${anchorHtml}
           ${itemsHtml}
+          ${renderUnifiedSyncCard("itinerary")}
         `;
       }
 
@@ -1557,6 +1559,8 @@
           window.open(`https://www.google.com/maps/search/?api=1&query=${q}`, "_blank", "noopener");
         });
       });
+
+      bindUnifiedSyncEvents(container);
     }
 
     function isMenuFlagged(item) {
@@ -1659,35 +1663,47 @@
       });
     }
 
-    function buildSyncPayload() {
+    function buildUnifiedTripPayload() {
+      const cloned = cloneStateData(state);
+      delete cloned.pendingImportItems;
       return {
-        app: "tripmate_ai_split_v1",
+        app: "tripmate_ai_unified_v1",
         exportedAt: new Date().toISOString(),
-        tripTitle: state.tripTitle,
-        roomCode: state.roomCode,
-        members: Array.isArray(state.members) && state.members.length ? state.members : ["我", "旅伴"],
-        fxRate: state.fxRate,
-        expenses: Array.isArray(state.expenses) ? state.expenses : []
+        tripTitle: cloned.tripTitle,
+        roomCode: cloned.roomCode,
+        members: Array.isArray(cloned.members) && cloned.members.length ? cloned.members : ["我", "旅伴"],
+        activeDayIndex: Number.isFinite(Number(cloned.activeDayIndex)) ? Number(cloned.activeDayIndex) : 1,
+        preChecklist: Array.isArray(cloned.preChecklist) ? cloned.preChecklist : [],
+        postChecklist: Array.isArray(cloned.postChecklist) ? cloned.postChecklist : [],
+        days: Array.isArray(cloned.days) ? cloned.days : [],
+        tickets: Array.isArray(cloned.tickets) ? cloned.tickets : [],
+        fxRate: Number(cloned.fxRate) > 0 ? Number(cloned.fxRate) : 0.215,
+        dietFilters: Array.isArray(cloned.dietFilters) ? cloned.dietFilters : ["不吃牛", "不吃豬", "全素", "不含酒"],
+        activeDiet: Array.isArray(cloned.activeDiet) ? cloned.activeDiet : [],
+        menuItems: Array.isArray(cloned.menuItems) ? cloned.menuItems : [],
+        lensHistory: Array.isArray(cloned.lensHistory) ? cloned.lensHistory : [],
+        expenses: Array.isArray(cloned.expenses) ? cloned.expenses : []
       };
     }
 
-    function encodeSyncText(payload) {
+    function encodeUnifiedSyncText(payload) {
       const jsonStr = JSON.stringify(payload);
       const bytes = new TextEncoder().encode(jsonStr);
       let binStr = "";
       for (let i = 0; i < bytes.length; i++) {
         binStr += String.fromCharCode(bytes[i]);
       }
-      return "TM1:" + btoa(binStr);
+      return "TMU1:" + btoa(binStr);
     }
 
-    function decodeSyncPayload(rawInput) {
+    function decodeUnifiedPayload(rawInput) {
       const trimmed = (rawInput || "").trim();
       if (!trimmed) throw new Error("請先貼上同步文字或 JSON 內容");
 
       let jsonStr = trimmed;
-      if (trimmed.startsWith("TM1:")) {
-        const b64 = trimmed.slice(4).trim();
+      if (trimmed.startsWith("TMU1:") || trimmed.startsWith("TM1:")) {
+        const prefixLen = trimmed.startsWith("TMU1:") ? 5 : 4;
+        const b64 = trimmed.slice(prefixLen).trim();
         const binStr = atob(b64);
         const bytes = new Uint8Array(binStr.length);
         for (let i = 0; i < binStr.length; i++) {
@@ -1697,66 +1713,290 @@
       }
 
       const parsed = JSON.parse(jsonStr);
-      const rawExpenses = Array.isArray(parsed)
-        ? parsed
-        : (Array.isArray(parsed.expenses) ? parsed.expenses : null);
-
-      if (!rawExpenses) {
-        throw new Error("內容缺少 expenses 記帳陣列，請確認是否為正確的同步文字或 JSON");
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("JSON 格式需為整份旅程物件");
       }
 
-      const normalizedExpenses = rawExpenses
-        .map((row, idx) => {
-          const jpy = Number(row.jpy);
-          if (!row.title || !Number.isFinite(jpy) || jpy <= 0) return null;
-          const payer = String(row.payer || (state.members[0] || "我"));
-          const splitWith = Array.isArray(row.splitWith) && row.splitWith.length
-            ? row.splitWith.map(String)
-            : [...(state.members || ["我", "旅伴"])];
-          return {
-            id: String(row.id || `imp-exp-${Date.now()}-${idx}`),
-            title: String(row.title).trim(),
-            jpy,
-            payer,
-            splitWith
-          };
-        })
-        .filter(Boolean);
+      const hasTripData =
+        Array.isArray(parsed.days) ||
+        Array.isArray(parsed.expenses) ||
+        Array.isArray(parsed.preChecklist) ||
+        Array.isArray(parsed.postChecklist);
+
+      if (!hasTripData) {
+        throw new Error("找不到可匯入的旅程、清單或記帳資料");
+      }
+
+      const normalizedExpenses = Array.isArray(parsed.expenses)
+        ? parsed.expenses
+            .map((row, idx) => {
+              const jpy = Number(row.jpy);
+              if (!row.title || !Number.isFinite(jpy) || jpy <= 0) return null;
+              return {
+                id: String(row.id || `imp-exp-${Date.now()}-${idx}`),
+                title: String(row.title).trim(),
+                jpy,
+                payer: String(row.payer || (state.members[0] || "我")),
+                splitWith: Array.isArray(row.splitWith) && row.splitWith.length
+                  ? row.splitWith.map(String)
+                  : [...(state.members || ["我", "旅伴"])]
+              };
+            })
+            .filter(Boolean)
+        : null;
+
+      const normalizedDays = Array.isArray(parsed.days)
+        ? parsed.days.map((d, dIdx) => ({
+            id: String(d.id || `day-${dIdx + 1}`),
+            label: String(d.label || `第${dIdx + 1}天`),
+            date: String(d.date || `Day ${dIdx + 1}`),
+            theme: String(d.theme || "自訂行程"),
+            anchor: d.anchor && typeof d.anchor === "object"
+              ? { title: String(d.anchor.title || ""), tip: String(d.anchor.tip || "") }
+              : null,
+            items: Array.isArray(d.items)
+              ? d.items.map((it, iIdx) => ({
+                  id: String(it.id || `imp-item-${Date.now()}-${dIdx}-${iIdx}`),
+                  time: String(it.time || "待定"),
+                  title: String(it.title || `行程 ${iIdx + 1}`),
+                  tag: String(it.tag || "行程"),
+                  note: String(it.note || ""),
+                  done: Boolean(it.done),
+                  transit: it.transit && typeof it.transit === "object"
+                    ? { text: String(it.transit.text || ""), note: String(it.transit.note || "") }
+                    : null
+                }))
+              : []
+          }))
+        : null;
 
       return {
-        tripTitle: !Array.isArray(parsed) && parsed.tripTitle ? String(parsed.tripTitle) : null,
-        roomCode: !Array.isArray(parsed) && parsed.roomCode ? String(parsed.roomCode) : null,
-        fxRate: !Array.isArray(parsed) && Number(parsed.fxRate) > 0 ? Number(parsed.fxRate) : null,
+        tripTitle: parsed.tripTitle ? String(parsed.tripTitle).trim() : null,
+        roomCode: parsed.roomCode ? String(parsed.roomCode).trim() : null,
+        members: Array.isArray(parsed.members) && parsed.members.length ? parsed.members.map(String) : null,
+        fxRate: Number(parsed.fxRate) > 0 ? Number(parsed.fxRate) : null,
+        preChecklist: Array.isArray(parsed.preChecklist)
+          ? parsed.preChecklist.map((c, idx) => ({
+              id: String(c.id || `pre-${Date.now()}-${idx}`),
+              text: String(c.text || ""),
+              done: Boolean(c.done)
+            })).filter(c => c.text)
+          : null,
+        postChecklist: Array.isArray(parsed.postChecklist)
+          ? parsed.postChecklist.map((c, idx) => ({
+              id: String(c.id || `post-${Date.now()}-${idx}`),
+              text: String(c.text || ""),
+              done: Boolean(c.done)
+            })).filter(c => c.text)
+          : null,
+        days: normalizedDays,
+        tickets: Array.isArray(parsed.tickets) ? parsed.tickets : null,
+        activeDiet: Array.isArray(parsed.activeDiet) ? parsed.activeDiet.map(String) : null,
+        menuItems: Array.isArray(parsed.menuItems) ? parsed.menuItems : null,
+        lensHistory: Array.isArray(parsed.lensHistory) ? parsed.lensHistory : null,
         expenses: normalizedExpenses
       };
     }
 
-    function applyImportedExpenses(incomingData, mode = "merge") {
+    function mergeChecklist(currentList, incomingList) {
+      const seen = new Set(currentList.map(x => x.text));
+      const added = [];
+      for (const item of incomingList) {
+        if (!item.text || seen.has(item.text)) continue;
+        seen.add(item.text);
+        added.push(item);
+      }
+      return [...currentList, ...added];
+    }
+
+    function applyUnifiedImport(incoming, mode = "merge") {
+      if (incoming.tripTitle) state.tripTitle = incoming.tripTitle;
+      if (incoming.roomCode) state.roomCode = incoming.roomCode;
+      if (incoming.members) state.members = incoming.members;
+      if (incoming.fxRate) state.fxRate = incoming.fxRate;
+
       if (mode === "replace") {
-        state.expenses = incomingData.expenses;
+        if (incoming.days) state.days = incoming.days;
+        if (incoming.expenses) state.expenses = incoming.expenses;
+        if (incoming.preChecklist) state.preChecklist = incoming.preChecklist;
+        if (incoming.postChecklist) state.postChecklist = incoming.postChecklist;
+        if (incoming.tickets) state.tickets = incoming.tickets;
+        if (incoming.activeDiet) state.activeDiet = incoming.activeDiet;
+        if (incoming.menuItems) state.menuItems = incoming.menuItems;
+        if (incoming.lensHistory) state.lensHistory = incoming.lensHistory;
       } else {
-        const existingIds = new Set(state.expenses.map(e => e.id));
-        const existingSignatures = new Set(
-          state.expenses.map(e => `${e.title}|${Number(e.jpy)}|${e.payer}`)
-        );
-        const toAdd = [];
-        for (const item of incomingData.expenses) {
-          const sig = `${item.title}|${Number(item.jpy)}|${item.payer}`;
-          if (existingIds.has(item.id) || existingSignatures.has(sig)) continue;
-          existingIds.add(item.id);
-          existingSignatures.add(sig);
-          toAdd.push(item);
+        if (incoming.days) {
+          incoming.days.forEach((incDay, idx) => {
+            let targetDay = state.days.find(d => d.id === incDay.id || d.label === incDay.label) || state.days[idx];
+            if (!targetDay) {
+              state.days.push(incDay);
+              return;
+            }
+            if (!targetDay.anchor && incDay.anchor) {
+              targetDay.anchor = incDay.anchor;
+            }
+            const existingIds = new Set(targetDay.items.map(i => i.id));
+            const existingSigs = new Set(targetDay.items.map(i => `${i.time}|${i.title}`));
+            for (const item of incDay.items) {
+              const sig = `${item.time}|${item.title}`;
+              if (existingIds.has(item.id) || existingSigs.has(sig)) continue;
+              existingIds.add(item.id);
+              existingSigs.add(sig);
+              targetDay.items.push(item);
+            }
+          });
         }
-        state.expenses = [...toAdd, ...state.expenses];
+
+        if (incoming.expenses) {
+          const existingExpIds = new Set(state.expenses.map(e => e.id));
+          const existingExpSigs = new Set(state.expenses.map(e => `${e.title}|${Number(e.jpy)}|${e.payer}`));
+          const toAddExp = [];
+          for (const exp of incoming.expenses) {
+            const sig = `${exp.title}|${Number(exp.jpy)}|${exp.payer}`;
+            if (existingExpIds.has(exp.id) || existingExpSigs.has(sig)) continue;
+            existingExpIds.add(exp.id);
+            existingExpSigs.add(sig);
+            toAddExp.push(exp);
+          }
+          state.expenses = [...toAddExp, ...state.expenses];
+        }
+
+        if (incoming.preChecklist) {
+          state.preChecklist = mergeChecklist(state.preChecklist, incoming.preChecklist);
+        }
+        if (incoming.postChecklist) {
+          state.postChecklist = mergeChecklist(state.postChecklist, incoming.postChecklist);
+        }
+        if (incoming.menuItems) {
+          const seenMenu = new Set(state.menuItems.map(m => `${m.jp}|${m.zh}`));
+          for (const m of incoming.menuItems) {
+            const k = `${m.jp}|${m.zh}`;
+            if (!seenMenu.has(k)) {
+              seenMenu.add(k);
+              state.menuItems.push(m);
+            }
+          }
+        }
+        if (incoming.lensHistory) {
+          const seenLens = new Set(state.lensHistory.map(h => h.title));
+          for (const h of incoming.lensHistory) {
+            if (!seenLens.has(h.title)) {
+              seenLens.add(h.title);
+              state.lensHistory.unshift(h);
+            }
+          }
+        }
       }
 
-      if (incomingData.tripTitle) state.tripTitle = incomingData.tripTitle;
-      if (incomingData.roomCode) state.roomCode = incomingData.roomCode;
-      if (incomingData.fxRate) state.fxRate = incomingData.fxRate;
-
-      saveState(mode === "replace" ? "已覆蓋更新記帳清單" : "已合併旅伴記帳資料");
-      showToast(mode === "replace" ? "已以匯入內容覆蓋記帳清單" : "已合併旅伴新增的費用");
+      saveState(mode === "replace" ? "已覆蓋更新整份旅程資料" : "已合併旅伴整份旅程資料");
+      showToast(mode === "replace" ? "已覆蓋更新行程與記帳" : "已合併行程與記帳資料");
       render();
+    }
+
+    function renderUnifiedSyncCard(scopeId = "main") {
+      return `
+        <div class="card">
+          <h3 style="margin:0 0 6px;font-size:15px;">統一匯出／匯入全站 JSON 與同步文字</h3>
+          <div class="item-note" style="margin-bottom:10px;">
+            不分行程或花費，一次打包<strong>行程、清單、菜單篩選、識景筆記與記帳分帳</strong>；旅伴貼上或選檔即可同步。
+          </div>
+          <div class="btn-row" style="margin-bottom:10px;">
+            <button type="button" class="action-btn accent" id="gen-sync-text-btn">產生並複製同步文字</button>
+            <button type="button" class="action-btn primary" id="export-exp-json-btn">匯出全站 JSON</button>
+            <button type="button" class="action-btn" id="pick-exp-json-btn">選擇 JSON 檔匯入</button>
+            <input type="file" id="exp-json-file-input" accept=".json,application/json" style="display:none;" />
+          </div>
+          <textarea id="sync-io-textarea" rows="4" placeholder="點「產生並複製同步文字」會顯示在這裡；收到旅伴傳來的同步文字或全站 JSON 也可直接貼在這裡匯入..."></textarea>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+            <select id="exp-sync-mode">
+              <option value="merge">合併新增項目（推薦）</option>
+              <option value="replace">完全覆蓋目前資料</option>
+            </select>
+            <button type="button" class="action-btn primary" id="apply-sync-text-btn" style="white-space:nowrap;">貼上並匯入</button>
+          </div>
+          <div id="exp-sync-feedback" data-scope="${escapeHtml(scopeId)}"></div>
+        </div>
+      `;
+    }
+
+    function bindUnifiedSyncEvents(container) {
+      const setSyncFeedback = (msg, type = "info") => {
+        const el = container.querySelector("#exp-sync-feedback");
+        if (!el) return;
+        el.innerHTML = msg ? `<div class="notice-box ${type}">${escapeHtml(msg)}</div>` : "";
+      };
+
+      const genBtn = container.querySelector("#gen-sync-text-btn");
+      if (genBtn) {
+        genBtn.addEventListener("click", async () => {
+          const syncCode = encodeUnifiedSyncText(buildUnifiedTripPayload());
+          const ta = container.querySelector("#sync-io-textarea");
+          if (ta) ta.value = syncCode;
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(syncCode);
+              setSyncFeedback("已產生全站同步文字並複製到剪貼簿，可直接傳給旅伴。", "info");
+              showToast("已複製全站同步文字");
+              return;
+            }
+          } catch {}
+          setSyncFeedback("已產生全站同步文字於下方輸入框，請手動全選複製傳給旅伴。", "info");
+          showToast("已產生全站同步文字");
+        });
+      }
+
+      const exportBtn = container.querySelector("#export-exp-json-btn");
+      if (exportBtn) {
+        exportBtn.addEventListener("click", () => {
+          const payload = buildUnifiedTripPayload();
+          const safeRoom = String(state.roomCode || "trip").replace(/[^\w\u4e00-\u9fa5-]/g, "_");
+          const expCount = Array.isArray(state.expenses) ? state.expenses.length : 0;
+          const itemCount = (Array.isArray(state.days) ? state.days : []).reduce(
+            (acc, d) => acc + (Array.isArray(d.items) ? d.items.length : 0),
+            0
+          );
+          downloadTextFile(
+            `${safeRoom}-tripmate-all.json`,
+            JSON.stringify(payload, null, 2),
+            "application/json"
+          );
+          setSyncFeedback(`已匯出全站 JSON（共 ${itemCount} 筆行程、${expCount} 筆花費）。`, "info");
+          showToast("已匯出全站 JSON 檔");
+        });
+      }
+
+      const expFileInput = container.querySelector("#exp-json-file-input");
+      const pickBtn = container.querySelector("#pick-exp-json-btn");
+      if (pickBtn && expFileInput) {
+        pickBtn.addEventListener("click", () => expFileInput.click());
+        expFileInput.addEventListener("change", async () => {
+          const file = expFileInput.files?.[0];
+          expFileInput.value = "";
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const incoming = decodeUnifiedPayload(text);
+            const mode = container.querySelector("#exp-sync-mode")?.value || "merge";
+            applyUnifiedImport(incoming, mode);
+          } catch (err) {
+            setSyncFeedback(`JSON 檔案匯入失敗：${err && err.message ? err.message : "格式錯誤"}`, "warn");
+          }
+        });
+      }
+
+      const applyBtn = container.querySelector("#apply-sync-text-btn");
+      if (applyBtn) {
+        applyBtn.addEventListener("click", () => {
+          const raw = container.querySelector("#sync-io-textarea")?.value || "";
+          const mode = container.querySelector("#exp-sync-mode")?.value || "merge";
+          try {
+            const incoming = decodeUnifiedPayload(raw);
+            applyUnifiedImport(incoming, mode);
+          } catch (err) {
+            setSyncFeedback(`匯入失敗：${err && err.message ? err.message : "無法解析內容"}`, "warn");
+          }
+        });
+      }
     }
 
     function renderSplit(container) {
@@ -1779,27 +2019,7 @@
           </div>
           <button type="button" class="action-btn primary" id="add-exp-btn">加入記帳</button>
         </div>
-        <div class="card">
-          <h3 style="margin:0 0 6px;font-size:15px;">旅伴同步：匯出／匯入同步文字或 JSON</h3>
-          <div class="item-note" style="margin-bottom:10px;">
-            免登入、免外部資料庫：旅伴記完帳後可產生「同步文字」或「下載 JSON」傳給你，你在下方貼上或選檔即可合併更新。
-          </div>
-          <div class="btn-row" style="margin-bottom:10px;">
-            <button type="button" class="action-btn accent" id="gen-sync-text-btn">產生並複製同步文字</button>
-            <button type="button" class="action-btn" id="export-exp-json-btn">匯出 JSON 檔</button>
-            <button type="button" class="action-btn" id="pick-exp-json-btn">選擇 JSON 檔匯入</button>
-            <input type="file" id="exp-json-file-input" accept=".json,application/json" style="display:none;" />
-          </div>
-          <textarea id="sync-io-textarea" rows="4" placeholder="點「產生並複製同步文字」會顯示在這裡；收到旅伴傳來的同步文字或 JSON 也可直接貼在這裡匯入..."></textarea>
-          <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
-            <select id="exp-sync-mode">
-              <option value="merge">合併新增項目（推薦）</option>
-              <option value="replace">完全覆蓋目前記帳</option>
-            </select>
-            <button type="button" class="action-btn primary" id="apply-sync-text-btn" style="white-space:nowrap;">貼上並匯入</button>
-          </div>
-          <div id="exp-sync-feedback"></div>
-        </div>
+        ${renderUnifiedSyncCard("split")}
         ${state.expenses.map(e => `
           <div class="item-card">
             <div class="item-top">
@@ -1811,16 +2031,10 @@
         `).join("")}
       `;
 
-      const setSyncFeedback = (msg, type = "info") => {
-        const el = document.getElementById("exp-sync-feedback");
-        if (!el) return;
-        el.innerHTML = msg ? `<div class="notice-box ${type}">${escapeHtml(msg)}</div>` : "";
-      };
-
-      document.getElementById("add-exp-btn").addEventListener("click", () => {
-        const title = document.getElementById("exp-title").value.trim();
-        const jpy = parseFloat(document.getElementById("exp-jpy").value);
-        const payer = document.getElementById("exp-payer").value;
+      container.querySelector("#add-exp-btn").addEventListener("click", () => {
+        const title = container.querySelector("#exp-title").value.trim();
+        const jpy = parseFloat(container.querySelector("#exp-jpy").value);
+        const payer = container.querySelector("#exp-payer").value;
         if (!title || !jpy || jpy <= 0) {
           showToast("請輸入有效項目與日圓金額");
           return;
@@ -1837,63 +2051,7 @@
         render();
       });
 
-      document.getElementById("gen-sync-text-btn").addEventListener("click", async () => {
-        const syncCode = encodeSyncText(buildSyncPayload());
-        const ta = document.getElementById("sync-io-textarea");
-        if (ta) ta.value = syncCode;
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(syncCode);
-            setSyncFeedback("已產生同步文字並複製到剪貼簿，可直接傳給旅伴。", "info");
-            showToast("已複製同步文字");
-            return;
-          }
-        } catch {}
-        setSyncFeedback("已產生同步文字於下方輸入框，請手動全選複製傳給旅伴。", "info");
-        showToast("已產生同步文字");
-      });
-
-      document.getElementById("export-exp-json-btn").addEventListener("click", () => {
-        const payload = buildSyncPayload();
-        const safeRoom = String(state.roomCode || "trip").replace(/[^\w一-龥-]/g, "_");
-        downloadTextFile(
-          `${safeRoom}-expenses.json`,
-          JSON.stringify(payload, null, 2),
-          "application/json"
-        );
-        setSyncFeedback(`已匯出 ${state.expenses.length} 筆記帳為 JSON 檔。`, "info");
-        showToast("已匯出記帳 JSON 檔");
-      });
-
-      const expFileInput = document.getElementById("exp-json-file-input");
-      document.getElementById("pick-exp-json-btn").addEventListener("click", () => {
-        expFileInput.click();
-      });
-
-      expFileInput.addEventListener("change", async () => {
-        const file = expFileInput.files?.[0];
-        expFileInput.value = "";
-        if (!file) return;
-        try {
-          const text = await file.text();
-          const incoming = decodeSyncPayload(text);
-          const mode = document.getElementById("exp-sync-mode").value;
-          applyImportedExpenses(incoming, mode);
-        } catch (err) {
-          setSyncFeedback(`JSON 檔案匯入失敗：${err && err.message ? err.message : "格式錯誤"}`, "warn");
-        }
-      });
-
-      document.getElementById("apply-sync-text-btn").addEventListener("click", () => {
-        const raw = document.getElementById("sync-io-textarea").value;
-        const mode = document.getElementById("exp-sync-mode").value;
-        try {
-          const incoming = decodeSyncPayload(raw);
-          applyImportedExpenses(incoming, mode);
-        } catch (err) {
-          setSyncFeedback(`匯入失敗：${err && err.message ? err.message : "無法解析內容"}`, "warn");
-        }
-      });
+      bindUnifiedSyncEvents(container);
     }
 
     try {
