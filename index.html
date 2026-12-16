@@ -616,7 +616,7 @@
           <div style="font-size:28px;margin-bottom:6px;">📄</div>
           <div style="font-size:14px;font-weight:700;">點此選擇檔案，或將行程檔拖曳至此</div>
           <div class="item-note" style="margin-top:4px;">
-            支援 <strong>.pdf</strong>、<strong>.json</strong>、<strong>.csv</strong>、<strong>.txt</strong>、<strong>.md</strong>
+            支援 <strong>圖片（.png / .jpg / .webp）</strong>、<strong>.pdf</strong>、<strong>.json</strong>、<strong>.csv</strong>、<strong>.txt</strong>、<strong>.md</strong>
           </div>
           <div style="margin-top:10px;">
             <button type="button" class="action-btn primary" id="trigger-file-picker-btn">選擇檔案</button>
@@ -624,7 +624,7 @@
           <input
             type="file"
             id="itinerary-file-input"
-            accept=".pdf,.json,.csv,.txt,.md,application/pdf,application/json,text/csv,text/plain,text/markdown"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.json,.csv,.txt,.md,application/pdf,image/*,application/json,text/csv,text/plain,text/markdown"
             style="display:none;"
           />
         </div>
@@ -1140,13 +1140,36 @@
           if (!items.length) throw new Error("文字檔內容為空。");
           setFileStatus(`已成功解析 ${ext.toUpperCase()} 檔案（${items.length} 筆）。`, "info");
           renderPreview(items);
+        } else if (file.type.startsWith("image/") || ["png", "jpg", "jpeg", "webp"].includes(ext)) {
+          setFileStatus(`正在辨識圖片文字（${escapeHtml(file.name)}），首次載入 OCR 模型約需數秒...`, "info");
+          const text = await recognizeImageText(file);
+          if (!text.trim()) {
+            setFileStatus(
+              "圖片中未辨識出清晰文字。建議改用「✍️ 文字 / 截圖快貼」直接貼上行程文字，或換一張較清楚的截圖。",
+              "warn"
+            );
+            return;
+          }
+          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 1);
+          const items = lines.slice(0, 40).map((l, idx) => parseLineToItem(l, idx));
+          setFileStatus(`已從圖片辨識並整理出 ${items.length} 筆預覽項目（請先核對 OCR 文字並微調時間／天數）。`, "info");
+          renderPreview(items);
         } else if (ext === "pdf" || file.type === "application/pdf") {
           const text = await extractPdfText(file);
           if (!text.trim()) {
-            setFileStatus(
-              "這份 PDF 看起來是<strong>純圖片／掃描檔</strong>（無可選取文字）。建議改用「✍️ 文字 / 截圖快貼」貼上文字，或匯出為 <strong>.txt / .csv / .json</strong> 再匯入。",
-              "warn"
-            );
+            setFileStatus("偵測到這份 PDF 為<strong>圖片／掃描型</strong>，正在嘗試將頁面轉為圖片做 OCR 辨識...", "info");
+            const ocrText = await extractScannedPdfTextByOcr(file);
+            if (!ocrText.trim()) {
+              setFileStatus(
+                "圖片型 PDF 辨識未取得足夠文字。建議改用「✍️ 文字 / 截圖快貼」貼上文字，或將行程頁面截圖後直接匯入圖片。",
+                "warn"
+              );
+              return;
+            }
+            const lines = ocrText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 1);
+            const items = lines.slice(0, 40).map((l, idx) => parseLineToItem(l, idx));
+            setFileStatus(`已透過 OCR 從圖片型 PDF 辨識出 ${items.length} 筆預覽項目（請核對辨識結果後再匯入）。`, "info");
+            renderPreview(items);
             return;
           }
           const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 1);
@@ -1154,7 +1177,7 @@
           setFileStatus(`已從 PDF 擷取文字並整理出 ${items.length} 筆預覽項目（匯入後可再微調時間與天數）。`, "info");
           renderPreview(items);
         } else {
-          setFileStatus("不支援此副檔名，請選擇 <strong>.pdf</strong>、<strong>.json</strong>、<strong>.csv</strong>、<strong>.txt</strong> 或 <strong>.md</strong>。", "warn");
+          setFileStatus("不支援此副檔名，請選擇 <strong>圖片（.png / .jpg / .webp）</strong>、<strong>.pdf</strong>、<strong>.json</strong>、<strong>.csv</strong>、<strong>.txt</strong> 或 <strong>.md</strong>。", "warn");
         }
       } catch (err) {
         setFileStatus(`解析失敗：${escapeHtml(err?.message || "檔案格式無法辨識")}。建議改用「✍️ 文字 / 截圖快貼」或下載範例檔對照格式。`, "warn");
@@ -1235,6 +1258,53 @@
         }
       }
       return fullText;
+    }
+
+    async function loadTesseractLib() {
+      if (window.Tesseract) return window.Tesseract;
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("無法載入 Tesseract OCR（可能處於離線或網路受限狀態）"));
+        document.head.appendChild(script);
+      });
+      if (!window.Tesseract) throw new Error("Tesseract OCR 初始化失敗");
+      return window.Tesseract;
+    }
+
+    async function recognizeImageText(imageSource) {
+      const Tesseract = await loadTesseractLib();
+      const worker = await Tesseract.createWorker("chi_tra+eng+jpn");
+      try {
+        const ret = await worker.recognize(imageSource);
+        return (ret && ret.data && ret.data.text) ? ret.data.text : "";
+      } finally {
+        await worker.terminate();
+      }
+    }
+
+    async function extractScannedPdfTextByOcr(file) {
+      const pdfjsLib = await loadPdfJsLib();
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      let combined = "";
+      const maxPages = Math.min(pdf.numPages, 4);
+      for (let p = 1; p <= maxPages; p++) {
+        setFileStatus(`正在將圖片型 PDF 第 ${p}/${maxPages} 頁轉為影像並進行 OCR 辨識...`, "info");
+        const page = await pdf.getPage(p);
+        const viewport = page.getViewport({ scale: 1.5 });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        const pageText = await recognizeImageText(canvas);
+        if (pageText && pageText.trim()) {
+          combined += pageText + "\n";
+        }
+      }
+      return combined;
     }
 
     // 範例檔下載
@@ -1589,6 +1659,106 @@
       });
     }
 
+    function buildSyncPayload() {
+      return {
+        app: "tripmate_ai_split_v1",
+        exportedAt: new Date().toISOString(),
+        tripTitle: state.tripTitle,
+        roomCode: state.roomCode,
+        members: Array.isArray(state.members) && state.members.length ? state.members : ["我", "旅伴"],
+        fxRate: state.fxRate,
+        expenses: Array.isArray(state.expenses) ? state.expenses : []
+      };
+    }
+
+    function encodeSyncText(payload) {
+      const jsonStr = JSON.stringify(payload);
+      const bytes = new TextEncoder().encode(jsonStr);
+      let binStr = "";
+      for (let i = 0; i < bytes.length; i++) {
+        binStr += String.fromCharCode(bytes[i]);
+      }
+      return "TM1:" + btoa(binStr);
+    }
+
+    function decodeSyncPayload(rawInput) {
+      const trimmed = (rawInput || "").trim();
+      if (!trimmed) throw new Error("請先貼上同步文字或 JSON 內容");
+
+      let jsonStr = trimmed;
+      if (trimmed.startsWith("TM1:")) {
+        const b64 = trimmed.slice(4).trim();
+        const binStr = atob(b64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+        jsonStr = new TextDecoder().decode(bytes);
+      }
+
+      const parsed = JSON.parse(jsonStr);
+      const rawExpenses = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed.expenses) ? parsed.expenses : null);
+
+      if (!rawExpenses) {
+        throw new Error("內容缺少 expenses 記帳陣列，請確認是否為正確的同步文字或 JSON");
+      }
+
+      const normalizedExpenses = rawExpenses
+        .map((row, idx) => {
+          const jpy = Number(row.jpy);
+          if (!row.title || !Number.isFinite(jpy) || jpy <= 0) return null;
+          const payer = String(row.payer || (state.members[0] || "我"));
+          const splitWith = Array.isArray(row.splitWith) && row.splitWith.length
+            ? row.splitWith.map(String)
+            : [...(state.members || ["我", "旅伴"])];
+          return {
+            id: String(row.id || `imp-exp-${Date.now()}-${idx}`),
+            title: String(row.title).trim(),
+            jpy,
+            payer,
+            splitWith
+          };
+        })
+        .filter(Boolean);
+
+      return {
+        tripTitle: !Array.isArray(parsed) && parsed.tripTitle ? String(parsed.tripTitle) : null,
+        roomCode: !Array.isArray(parsed) && parsed.roomCode ? String(parsed.roomCode) : null,
+        fxRate: !Array.isArray(parsed) && Number(parsed.fxRate) > 0 ? Number(parsed.fxRate) : null,
+        expenses: normalizedExpenses
+      };
+    }
+
+    function applyImportedExpenses(incomingData, mode = "merge") {
+      if (mode === "replace") {
+        state.expenses = incomingData.expenses;
+      } else {
+        const existingIds = new Set(state.expenses.map(e => e.id));
+        const existingSignatures = new Set(
+          state.expenses.map(e => `${e.title}|${Number(e.jpy)}|${e.payer}`)
+        );
+        const toAdd = [];
+        for (const item of incomingData.expenses) {
+          const sig = `${item.title}|${Number(item.jpy)}|${item.payer}`;
+          if (existingIds.has(item.id) || existingSignatures.has(sig)) continue;
+          existingIds.add(item.id);
+          existingSignatures.add(sig);
+          toAdd.push(item);
+        }
+        state.expenses = [...toAdd, ...state.expenses];
+      }
+
+      if (incomingData.tripTitle) state.tripTitle = incomingData.tripTitle;
+      if (incomingData.roomCode) state.roomCode = incomingData.roomCode;
+      if (incomingData.fxRate) state.fxRate = incomingData.fxRate;
+
+      saveState(mode === "replace" ? "已覆蓋更新記帳清單" : "已合併旅伴記帳資料");
+      showToast(mode === "replace" ? "已以匯入內容覆蓋記帳清單" : "已合併旅伴新增的費用");
+      render();
+    }
+
     function renderSplit(container) {
       const totalJpy = state.expenses.reduce((sum, e) => sum + (Number(e.jpy) || 0), 0);
       const totalTwd = Math.round(totalJpy * state.fxRate);
@@ -1609,6 +1779,27 @@
           </div>
           <button type="button" class="action-btn primary" id="add-exp-btn">加入記帳</button>
         </div>
+        <div class="card">
+          <h3 style="margin:0 0 6px;font-size:15px;">旅伴同步：匯出／匯入同步文字或 JSON</h3>
+          <div class="item-note" style="margin-bottom:10px;">
+            免登入、免外部資料庫：旅伴記完帳後可產生「同步文字」或「下載 JSON」傳給你，你在下方貼上或選檔即可合併更新。
+          </div>
+          <div class="btn-row" style="margin-bottom:10px;">
+            <button type="button" class="action-btn accent" id="gen-sync-text-btn">產生並複製同步文字</button>
+            <button type="button" class="action-btn" id="export-exp-json-btn">匯出 JSON 檔</button>
+            <button type="button" class="action-btn" id="pick-exp-json-btn">選擇 JSON 檔匯入</button>
+            <input type="file" id="exp-json-file-input" accept=".json,application/json" style="display:none;" />
+          </div>
+          <textarea id="sync-io-textarea" rows="4" placeholder="點「產生並複製同步文字」會顯示在這裡；收到旅伴傳來的同步文字或 JSON 也可直接貼在這裡匯入..."></textarea>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+            <select id="exp-sync-mode">
+              <option value="merge">合併新增項目（推薦）</option>
+              <option value="replace">完全覆蓋目前記帳</option>
+            </select>
+            <button type="button" class="action-btn primary" id="apply-sync-text-btn" style="white-space:nowrap;">貼上並匯入</button>
+          </div>
+          <div id="exp-sync-feedback"></div>
+        </div>
         ${state.expenses.map(e => `
           <div class="item-card">
             <div class="item-top">
@@ -1619,6 +1810,12 @@
           </div>
         `).join("")}
       `;
+
+      const setSyncFeedback = (msg, type = "info") => {
+        const el = document.getElementById("exp-sync-feedback");
+        if (!el) return;
+        el.innerHTML = msg ? `<div class="notice-box ${type}">${escapeHtml(msg)}</div>` : "";
+      };
 
       document.getElementById("add-exp-btn").addEventListener("click", () => {
         const title = document.getElementById("exp-title").value.trim();
@@ -1638,6 +1835,64 @@
         saveState("記帳已同步");
         showToast("已新增花費紀錄");
         render();
+      });
+
+      document.getElementById("gen-sync-text-btn").addEventListener("click", async () => {
+        const syncCode = encodeSyncText(buildSyncPayload());
+        const ta = document.getElementById("sync-io-textarea");
+        if (ta) ta.value = syncCode;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(syncCode);
+            setSyncFeedback("已產生同步文字並複製到剪貼簿，可直接傳給旅伴。", "info");
+            showToast("已複製同步文字");
+            return;
+          }
+        } catch {}
+        setSyncFeedback("已產生同步文字於下方輸入框，請手動全選複製傳給旅伴。", "info");
+        showToast("已產生同步文字");
+      });
+
+      document.getElementById("export-exp-json-btn").addEventListener("click", () => {
+        const payload = buildSyncPayload();
+        const safeRoom = String(state.roomCode || "trip").replace(/[^\w一-龥-]/g, "_");
+        downloadTextFile(
+          `${safeRoom}-expenses.json`,
+          JSON.stringify(payload, null, 2),
+          "application/json"
+        );
+        setSyncFeedback(`已匯出 ${state.expenses.length} 筆記帳為 JSON 檔。`, "info");
+        showToast("已匯出記帳 JSON 檔");
+      });
+
+      const expFileInput = document.getElementById("exp-json-file-input");
+      document.getElementById("pick-exp-json-btn").addEventListener("click", () => {
+        expFileInput.click();
+      });
+
+      expFileInput.addEventListener("change", async () => {
+        const file = expFileInput.files?.[0];
+        expFileInput.value = "";
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const incoming = decodeSyncPayload(text);
+          const mode = document.getElementById("exp-sync-mode").value;
+          applyImportedExpenses(incoming, mode);
+        } catch (err) {
+          setSyncFeedback(`JSON 檔案匯入失敗：${err && err.message ? err.message : "格式錯誤"}`, "warn");
+        }
+      });
+
+      document.getElementById("apply-sync-text-btn").addEventListener("click", () => {
+        const raw = document.getElementById("sync-io-textarea").value;
+        const mode = document.getElementById("exp-sync-mode").value;
+        try {
+          const incoming = decodeSyncPayload(raw);
+          applyImportedExpenses(incoming, mode);
+        } catch (err) {
+          setSyncFeedback(`匯入失敗：${err && err.message ? err.message : "無法解析內容"}`, "warn");
+        }
       });
     }
 
