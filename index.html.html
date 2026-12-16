@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旅伴 AI (TripMate Lite) - 沖繩輕量實戰版 V1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            sand: '#F8FAFC',
+            cream: '#FAF8F5',
+            ocean: '#0F294A',
+            oceanLight: '#1E4373',
+            coral: '#FF6347',
+            coralSoft: '#FFF1EE',
+            mint: '#10B981',
+            amberSoft: '#FFFBEB',
+            ink: '#0F172A',
+            muted: '#64748B'
+          },
+          boxShadow: {
+            'soft': '0 10px 30px -5px rgba(15, 41, 74, 0.08)',
+            'card': '0 4px 14px -2px rgba(15, 41, 74, 0.05)',
+            'phone': '0 25px 60px -15px rgba(15, 23, 42, 0.28)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes scanLine {
+      0% { top: 8%; opacity: 0.2; }
+      50% { top: 88%; opacity: 1; }
+      100% { top: 8%; opacity: 0.2; }
+    }
+    .animate-scan { animation: scanLine 2.2s ease-in-out infinite; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 99, 71, 0.6); }
+      70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(255, 99, 71, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 99, 71, 0); }
+    }
+    .animate-pulse-ring { animation: pulseRing 2s infinite; }
+
+    @keyframes eqBar {
+      0%, 100% { height: 6px; }
+      50% { height: 18px; }
+    }
+    .eq-1 { animation: eqBar 0.7s ease-in-out infinite; }
+    .eq-2 { animation: eqBar 0.5s ease-in-out infinite 0.15s; }
+    .eq-3 { animation: eqBar 0.8s ease-in-out infinite 0.3s; }
+    .eq-4 { animation: eqBar 0.6s ease-in-out infinite 0.1s; }
+  </style>
+</head>
+<body class="bg-slate-200/90 min-h-screen flex items-center justify-center p-0 sm:p-4 md:p-6 text-ink antialiased selection:bg-coral/20 selection:text-coral">
+
+  <!-- 手機外框容器 (桌面顯示模擬外框，手機全螢幕) -->
+  <div class="relative w-full sm:w-[416px] h-screen sm:h-[860px] bg-cream sm:rounded-[44px] sm:border-[10px] sm:border-slate-900 shadow-phone flex flex-col overflow-hidden">
+
+    <!-- 桌面模擬狀態列 -->
+    <div class="hidden sm:flex items-center justify-between px-7 pt-3 pb-1 bg-white text-[11px] font-bold text-ocean select-none z-20">
+      <span>09:41</span>
+      <div class="w-24 h-5 bg-slate-900 rounded-full mx-auto"></div>
+      <div class="flex items-center gap-1.5">
+        <span class="text-[10px] text-mint font-extrabold">PWA</span>
+        <div class="w-5 h-2.5 border border-ocean rounded-[3px] p-[1px] flex items-center">
+          <div class="w-full h-full bg-ocean rounded-[1px]"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         頂部常駐快捷工具列 (Top Persistent Utility Bar)
+    ========================================================= -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-2.5 flex items-center justify-between gap-2 z-20 shrink-0">
+      <!-- 左側：旅程名稱 + 房間同步狀態膠囊 -->
+      <button onclick="openRoomVaultModal()" class="flex items-center gap-2 text-left group min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-ocean text-white flex items-center justify-center font-black text-xs shrink-0 shadow-xs">
+          沖繩
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="header-trip-title" class="text-xs font-extrabold text-ocean truncate">2026 沖繩自駕小旅行</span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-mint opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-mint"></span>
+            </span>
+            <span id="header-sync-badge" class="text-[10px] font-bold text-muted group-hover:text-coral transition truncate">OKINAWA-8492 · 2人同步中</span>
+          </div>
+        </div>
+      </button>
+
+      <!-- 右側：票券夾快捷 + 隨手匯率換算按鈕 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="openRoomVaultModal('tickets')" class="p-2 rounded-xl bg-slate-100 hover:bg-ocean hover:text-white text-ocean transition relative" title="離線票券夾">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+          <span id="ticket-count-dot" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-coral text-white text-[9px] font-extrabold flex items-center justify-center">3</span>
+        </button>
+
+        <button onclick="openCurrencyModal()" class="px-2.5 py-1.5 rounded-xl bg-coralSoft hover:bg-coral hover:text-white text-coral transition flex items-center gap-1 text-[11px] font-extrabold border border-coral/20">
+          <span id="header-currency-pair">JPY ⇄ TWD</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 全域 Toast 提示 -->
+    <div id="toast" class="fixed sm:absolute top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+      <div class="bg-ocean text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 whitespace-nowrap border border-white/10">
+        <span class="w-2 h-2 rounded-full bg-coral"></span>
+        <span id="toast-msg">已同步更新</span>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         主內容可捲動區域
+    ========================================================= -->
+    <main id="app-content" class="flex-1 overflow-y-auto overflow-x-hidden pb-24 relative">
+
+      <!-- =======================================================
+           TAB 1: 行程 (行前準備 + Day 1~3 含交通與硬性提醒 + 回國前確認)
+      ======================================================= -->
+      <section id="tab-itinerary" class="p-4 space-y-4 animate-fade-up">
+        <!-- 橫向階段/天數切換膠囊列 -->
+        <div class="flex items-center justify-between gap-2">
+          <div id="phase-tabs" class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1">
+            <!-- JS 動態生成：[行前準備] [Day 1] [Day 2] [Day 3] [回國前確認] -->
+          </div>
+          <button onclick="openImportModal()" class="shrink-0 bg-ocean text-white hover:bg-oceanLight active:scale-95 transition text-[11px] font-bold px-3 py-2 rounded-xl shadow-xs flex items-center gap-1">
+            <span>+ 匯入</span>
+          </button>
+        </div>
+
+        <!--動態渲染區：根據所選階段顯示「行前準備」、「每日時間軸」或「回國前確認」-->
+        <div id="itinerary-stage-content" class="space-y-4">
+          <!-- JS 動態渲染 -->
+        </div>
+      </section>
+
+      <!-- =======================================================
+           TAB 2: 掃菜單 (多頁掃描 + 飲食禁忌篩選 + 大字點餐卡)
+      ======================================================= -->
+      <section id="tab-menu" class="hidden p-4 space-y-3.5 animate-fade-up">
+        <!-- 頂部標題與多頁管理 -->
+        <div class="bg-white rounded-3xl p-3.5 shadow-card border border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold text-coral tracking-wider uppercase">MULTI-PAGE MENU OCR</span>
+              <h2 class="text-base font-extrabold text-ocean">日文菜單翻譯與飲食篩選</h2>
+            </div>
+            <button onclick="scanNewMenuPage()" id="btn-scan-page" class="text-xs font-bold text-white bg-coral hover:bg-coral/90 active:scale-95 transition px-3 py-1.5 rounded-xl shadow-xs flex items-center gap-1">
+              <span>+ 掃描新頁面</span>
+            </button>
+          </div>
+
+          <!-- 多頁切換 Tabs -->
+          <div id="menu-pages-tabs" class="flex gap-2 overflow-x-auto no-scrollbar pt-0.5">
+            <!-- JS 動態生成 -->
+          </div>
+
+          <!-- 掃描中動畫提示 -->
+          <div id="menu-scanning-banner" class="hidden bg-ocean text-white rounded-2xl p-2.5 flex items-center gap-2.5">
+            <div class="w-4 h-4 border-2 border-coral border-t-transparent rounded-full animate-spin shrink-0"></div>
+            <span class="text-xs font-medium">AI 正在辨識新頁面菜名、食材過敏原與匯率...</span>
+          </div>
+        </div>
+
+        <!-- 飲食禁忌與偏好篩選器 -->
+        <div class="bg-white rounded-3xl p-3.5 shadow-card border border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-ocean flex items-center gap-1.5">
+              <span>🥗 飲食禁忌篩選</span>
+              <span id="active-filter-count" class="hidden text-[10px] bg-coral text-white px-1.5 py-0.5 rounded-full">0</span>
+            </span>
+            <label class="flex items-center gap-1.5 text-[11px] font-semibold text-muted cursor-pointer select-none">
+              <input type="checkbox" id="toggle-hide-restricted" onchange="renderMenuSection()" class="rounded text-coral focus:ring-coral" />
+              <span>隱藏不符合項目</span>
+            </label>
+          </div>
+
+          <!-- 篩選標籤膠囊 -->
+          <div id="dietary-filters-bar" class="flex flex-wrap gap-1.5">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+
+        <!-- 菜色清單容器 -->
+        <div id="menu-items-container" class="space-y-2.5 pb-16">
+          <!-- JS 動態生成 -->
+        </div>
+      </section>
+
+      <!-- =======================================================
+           TAB 3: 識景導覽 (拍照辨識 + Web Speech API 語音導覽)
+      ======================================================= -->
+      <section id="tab-lens" class="hidden p-4 space-y-3.5 animate-fade-up">
+        <!-- 模擬相機觀景窗 -->
+        <div class="relative w-full h-52 rounded-3xl overflow-hidden bg-slate-900 shadow-soft">
+          <img id="lens-preview-img" src="https://images.unsplash.com/photo-1590559899731-a382839e5549?auto=format&fit=crop&w=800&q=80" alt="沖繩景點預覽" class="w-full h-full object-cover opacity-90 transition duration-500" onerror="this.src='https://placehold.co/800x500/0F294A/FFFFFF?text=Okinawa+Spot'" />
+
+          <!-- 四角對焦框 -->
+          <div class="absolute inset-4 pointer-events-none">
+            <div class="w-5 h-5 border-t-2 border-l-2 border-white/85 rounded-tl-lg absolute top-0 left-0"></div>
+            <div class="w-5 h-5 border-t-2 border-r-2 border-white/85 rounded-tr-lg absolute top-0 right-0"></div>
+            <div class="w-5 h-5 border-b-2 border-l-2 border-white/85 rounded-bl-lg absolute bottom-0 left-0"></div>
+            <div class="w-5 h-5 border-b-2 border-r-2 border-white/85 rounded-br-lg absolute bottom-0 right-0"></div>
+          </div>
+
+          <!-- 動態掃描線 -->
+          <div id="lens-scan-line" class="hidden absolute left-4 right-4 h-0.5 bg-gradient-to-r from-transparent via-coral to-transparent shadow-[0_0_12px_#FF6347] animate-scan"></div>
+
+          <!-- 底部拍照與相簿上傳按鈕 -->
+          <div class="absolute bottom-3 inset-x-3 flex items-center justify-between">
+            <label class="cursor-pointer bg-black/55 hover:bg-black/75 backdrop-blur-md text-white text-[11px] font-semibold px-3 py-1.5 rounded-full flex items-center gap-1 transition">
+              <span>🖼️ 上傳照片</span>
+              <input type="file" accept="image/*" class="hidden" onchange="handleCustomPhotoUpload(event)" />
+            </label>
+
+            <button onclick="triggerLandmarkScan()" class="w-11 h-11 rounded-full bg-white p-1 shadow-lg active:scale-90 transition flex items-center justify-center" title="拍照辨識景點">
+              <div class="w-full h-full rounded-full bg-coral flex items-center justify-center text-white">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </div>
+            </button>
+
+            <span class="bg-black/55 backdrop-blur-md text-white text-[10px] px-2.5 py-1.5 rounded-full font-semibold">AI 視覺導覽</span>
+          </div>
+        </div>
+
+        <!-- 沖繩代表景點快速切換 -->
+        <div class="grid grid-cols-3 gap-2" id="preset-landmarks-grid">
+          <!-- JS 動態生成 -->
+        </div>
+
+        <!-- 景點介紹與語音導覽卡片 -->
+        <div id="landmark-result-card" class="bg-white rounded-3xl p-4 shadow-card border border-slate-100 space-y-3.5">
+          <!-- JS 動態生成 -->
+        </div>
+      </section>
+
+      <!-- =======================================================
+           TAB 4: 記帳分帳 (全員名單 + 誰付了什麼 + 雙幣自動結算)
+      ======================================================= -->
+      <section id="tab-expense" class="hidden p-4 space-y-3.5 animate-fade-up">
+        <!-- 成員名單列 -->
+        <div class="bg-white rounded-3xl p-3.5 shadow-card border border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-ocean">👥 旅程分帳成員</span>
+            <button onclick="openAddMemberModal()" class="text-[11px] font-bold text-coral hover:underline">+ 新增成員</button>
+          </div>
+          <div id="members-pill-bar" class="flex flex-wrap gap-1.5">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+
+        <!-- 總花費與即時結算建議卡片 -->
+        <div class="bg-gradient-to-br from-ocean to-oceanLight text-white rounded-3xl p-4 shadow-soft space-y-3">
+          <div class="flex items-baseline justify-between">
+            <div>
+              <div class="text-[11px] text-blue-200 font-medium">旅程累積總支出</div>
+              <div class="text-2xl font-black tracking-tight mt-0.5" id="expense-total-local">¥0</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-blue-200">折合台幣約</div>
+              <div class="text-base font-extrabold text-coral" id="expense-total-twd">NT$ 0</div>
+            </div>
+          </div>
+
+          <!-- 結算轉帳建議框 -->
+          <div class="bg-white/10 rounded-2xl p-3 space-y-1.5">
+            <div class="text-[11px] font-bold text-blue-100 flex items-center justify-between">
+              <span>⚖️ 即時結算建議 (最少轉帳)</span>
+              <span class="text-[10px] text-blue-200">自動依分攤比例計算</span>
+            </div>
+            <div id="settlement-summary" class="space-y-1 text-xs font-bold">
+              <!-- JS 動態生成 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 新增一筆消費按鈕 -->
+        <button onclick="openAddExpenseModal()" class="w-full bg-coral hover:bg-coral/90 active:scale-98 transition text-white font-extrabold text-xs py-3.5 rounded-2xl shadow-md shadow-coral/20 flex items-center justify-center gap-1.5">
+          <span>+ 記一筆消費 (自動雙幣換算與分攤)</span>
+        </button>
+
+        <!-- 消費明細列表 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold text-ocean">最新付款紀錄</span>
+            <span class="text-[10px] text-muted" id="expense-count-label">共 0 筆</span>
+          </div>
+          <div id="expense-list-container" class="space-y-2.5">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ================= 懸浮點餐列 (菜單頁有選購時顯示) ================= -->
+    <div id="floating-cart-bar" class="hidden absolute bottom-[74px] inset-x-3.5 z-30 animate-fade-up">
+      <div class="bg-ocean text-white rounded-2xl p-3 shadow-xl flex items-center justify-between border border-white/10">
+        <div class="flex items-center gap-2.5">
+          <div class="bg-coral w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm" id="cart-total-qty">0</div>
+          <div>
+            <div class="text-[10px] text-blue-200">已選餐點合計</div>
+            <div class="font-extrabold text-xs">
+              <span id="cart-total-jpy">¥0</span>
+              <span class="text-[11px] font-normal text-blue-200 ml-1">(NT$ <span id="cart-total-twd">0</span>)</span>
+            </div>
+          </div>
+        </div>
+        <button onclick="openOrderCardModal()" class="bg-coral hover:bg-coral/90 active:scale-95 transition text-white text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-md">
+          生成大字點餐卡 →
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= 底部 4 大核心導覽列 ================= -->
+    <nav class="absolute bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 py-1.5 pb-4 sm:pb-2.5 grid grid-cols-4 gap-1 z-30">
+      <button onclick="switchTab('itinerary')" id="nav-itinerary" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-2xl text-coral transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+        <span class="text-[11px] font-extrabold">行程</span>
+      </button>
+
+      <button onclick="switchTab('menu')" id="nav-menu" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-2xl text-muted hover:text-ocean transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <span class="text-[11px] font-extrabold">掃菜單</span>
+      </button>
+
+      <button onclick="switchTab('lens')" id="nav-lens" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-2xl text-muted hover:text-ocean transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="text-[11px] font-extrabold">識景導覽</span>
+      </button>
+
+      <button onclick="switchTab('expense')" id="nav-expense" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-2xl text-muted hover:text-ocean transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="text-[11px] font-extrabold">記帳分帳</span>
+      </button>
+    </nav>
+
+    <!-- =========================================================
+         MODAL A: 房間即時同步 + 離線票券憑證夾 (Room Sync & Vault)
+    ========================================================= -->
+    <div id="room-vault-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-cream w-full rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 max-h-[88%] overflow-y-auto animate-fade-up">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-extrabold text-mint uppercase tracking-wider">PWA LOCAL-FIRST SYNC</span>
+            <h3 class="text-lg font-extrabold text-ocean">房間同步與離線票券夾</h3>
+          </div>
+          <button onclick="closeRoomVaultModal()" class="w-8 h-8 rounded-full bg-slate-200/80 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <!-- 房間邀請碼與即時同步模擬 -->
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-muted font-medium">免註冊房間邀請碼</div>
+              <div class="text-base font-black text-ocean tracking-wider">OKINAWA-8492</div>
+            </div>
+            <button onclick="copyInviteCode()" class="bg-ocean text-white text-xs font-bold px-3 py-2 rounded-xl active:scale-95 transition">
+              複製邀請連結
+            </button>
+          </div>
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-muted">測試多人即時同步效果：</span>
+            <button onclick="simulateCompanionSync()" class="text-[11px] font-bold text-coral bg-coralSoft hover:bg-coral hover:text-white px-2.5 py-1.5 rounded-xl transition">
+              ⚡ 模擬「旅伴 B」新增記帳與更新行李
+            </button>
+          </div>
+        </div>
+
+        <!-- 離線票券 / 憑證夾 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-extrabold text-ocean">🎫 離線票券與重要憑證 (無網路可開)</h4>
+            <button onclick="addMockTicket()" class="text-[11px] font-bold text-coral">+ 新增憑證</button>
+          </div>
+          <div id="tickets-list-container" class="space-y-2">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL B: 隨手匯率計算機 (支援沖繩 JPY / 未來大阪 / 捷克 CZK, EUR)
+    ========================================================= -->
+    <div id="currency-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-cream w-full rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 animate-fade-up">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-extrabold text-coral uppercase">INSTANT CURRENCY</span>
+            <h3 class="text-lg font-extrabold text-ocean">隨手雙幣匯率換算器</h3>
+          </div>
+          <button onclick="closeCurrencyModal()" class="w-8 h-8 rounded-full bg-slate-200/80 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <!-- 目的地幣別快速切換 (為明年大阪/捷克預留) -->
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="setCurrencyPreset('JPY', '¥', 0.215)" id="curr-btn-JPY" class="py-2 rounded-xl text-xs font-extrabold border transition bg-ocean text-white border-ocean">🇯🇵 日圓 JPY</button>
+          <button onclick="setCurrencyPreset('CZK', 'Kč', 1.38)" id="curr-btn-CZK" class="py-2 rounded-xl text-xs font-extrabold border transition bg-white text-ocean border-slate-200">🇨🇿 克朗 CZK</button>
+          <button onclick="setCurrencyPreset('EUR', '€', 34.8)" id="curr-btn-EUR" class="py-2 rounded-xl text-xs font-extrabold border transition bg-white text-ocean border-slate-200">🇪🇺 歐元 EUR</button>
+        </div>
+
+        <!-- 自訂匯率輸入 -->
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between">
+          <span class="text-xs font-bold text-muted">自訂匯率 (1 <span id="calc-code-label">JPY</span> =)</span>
+          <div class="flex items-center gap-1.5">
+            <input id="custom-rate-input" type="number" step="0.001" value="0.215" oninput="handleRateChange()" class="w-20 text-right font-extrabold text-sm text-ocean bg-slate-100 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-coral" />
+            <span class="text-xs font-bold text-ocean">TWD</span>
+          </div>
+        </div>
+
+        <!-- 雙向金額輸入框 -->
+        <div class="space-y-2.5">
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80">
+            <label class="text-[11px] font-bold text-muted block">當地外幣金額 (<span id="calc-input-code">JPY</span>)</label>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="text-lg font-black text-ocean" id="calc-symbol">¥</span>
+              <input id="calc-foreign-input" type="number" value="5000" oninput="convertFromForeign()" class="w-full text-xl font-black text-ocean focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="bg-ocean text-white rounded-2xl p-3.5">
+            <label class="text-[11px] font-bold text-blue-200 block">折合新台幣 (TWD)</label>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="text-lg font-black text-coral">NT$</span>
+              <input id="calc-twd-input" type="number" value="1075" oninput="convertFromTwd()" class="w-full text-xl font-black text-white bg-transparent focus:outline-none" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL C: 匯入行程面板 (Import Itinerary Modal)
+    ========================================================= -->
+    <div id="import-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-cream w-full rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5 animate-fade-up">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-extrabold text-coral uppercase">AI SMART PARSER</span>
+            <h3 class="text-lg font-extrabold text-ocean">匯入行程與自動設定提醒</h3>
+          </div>
+          <button onclick="closeImportModal()" class="w-8 h-8 rounded-full bg-slate-200/80 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-muted">貼上旅遊筆記（自動辨識交通時間與訂位提醒）：</span>
+          <button onclick="fillSampleImportText()" class="text-[11px] font-bold text-coral underline">填入範例</button>
+        </div>
+        <textarea id="raw-itinerary-input" rows="4" placeholder="例如：18:30 琉球の牛 燒肉訂位（幫我提醒）、14:00 美國村逛街..." class="w-full rounded-2xl border border-slate-200 bg-white p-3 text-xs leading-relaxed focus:outline-none focus:border-coral"></textarea>
+        <button onclick="runItineraryImport()" class="w-full bg-ocean text-white font-bold text-xs py-3.5 rounded-2xl shadow-md">
+          ✨ AI 匯入並建立時間軸
+        </button>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL D: 大字體店員點餐卡 (Full-screen Order Card)
+    ========================================================= -->
+    <div id="order-card-modal" class="hidden absolute inset-0 z-50 bg-ocean text-white flex flex-col justify-between p-5 animate-fade-up">
+      <div class="flex items-center justify-between border-b border-white/15 pb-3.5">
+        <div>
+          <span class="text-[10px] font-extrabold text-coral tracking-widest uppercase">SHOW TO STAFF • 店員點餐卡</span>
+          <h2 class="text-xl font-black mt-0.5">すみません、注文お願いします</h2>
+          <p class="text-xs text-blue-200">（不好意思，麻煩幫我點這些餐點）</p>
+        </div>
+        <button onclick="closeOrderCardModal()" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div id="order-card-list" class="flex-1 overflow-y-auto py-3.5 space-y-2.5">
+        <!-- JS 動態生成 -->
+      </div>
+
+      <div class="border-t border-white/15 pt-3.5 space-y-2.5">
+        <div class="flex items-baseline justify-between">
+          <span class="text-xs text-blue-200">合計金額 (Total)</span>
+          <div class="text-right">
+            <div class="text-2xl font-black text-coral" id="modal-total-jpy">¥0</div>
+            <div class="text-xs text-blue-200">約新台幣 NT$ <span id="modal-total-twd">0</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL E: 新增一筆記帳分帳 (Add Expense Modal)
+    ========================================================= -->
+    <div id="add-expense-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-cream w-full rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3.5 animate-fade-up">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-ocean">記一筆消費</h3>
+          <button onclick="closeAddExpenseModal()" class="w-8 h-8 rounded-full bg-slate-200/80 text-slate-600 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-muted">消費項目</label>
+          <input id="exp-title-input" type="text" placeholder="例如：國際通暖暮拉麵、OTS 加油" class="w-full mt-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-bold text-muted">金額 (<span class="curr-code-text">JPY</span>)</label>
+            <span class="text-[11px] font-bold text-coral" id="exp-live-twd">≈ NT$ 0</span>
+          </div>
+          <input id="exp-amount-input" type="number" placeholder="輸入金額" oninput="updateExpenseLiveTwd()" class="w-full mt-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-black text-ocean" />
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-muted block mb-1">誰先付錢 (Paid by)</label>
+          <div id="exp-payer-options" class="flex flex-wrap gap-1.5">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-muted block mb-1">哪些人一起分攤 (Split among)</label>
+          <div id="exp-split-options" class="flex flex-wrap gap-1.5">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+
+        <button onclick="confirmAddExpense()" class="w-full bg-coral text-white font-extrabold text-xs py-3.5 rounded-2xl shadow-md">
+          儲存並同步給旅伴
+        </button>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL F: 新增分帳成員 (Add Member Modal)
+    ========================================================= -->
+    <div id="add-member-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-cream w-full max-w-xs rounded-3xl p-5 shadow-2xl space-y-3 animate-fade-up">
+        <h3 class="text-base font-extrabold text-ocean">新增旅伴成員</h3>
+        <input id="new-member-name" type="text" placeholder="輸入旅伴暱稱（例如：小美）" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
+        <div class="flex gap-2">
+          <button onclick="closeAddMemberModal()" class="flex-1 bg-slate-200 text-slate-700 font-bold text-xs py-2.5 rounded-xl">取消</button>
+          <button onclick="confirmAddMember()" class="flex-1 bg-ocean text-white font-bold text-xs py-2.5 rounded-xl">加入名單</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =========================================================
+       JavaScript 核心邏輯
+  ========================================================= -->
+  <script>
+    // ==========================================
+    // 1. 全域狀態與沖繩實戰資料庫
+    // ==========================================
+    let currencyState = {
+      code: 'JPY',
+      symbol: '¥',
+      rate: 0.215 // 1 JPY = 0.215 TWD
+    };
+
+    // 離線票券與憑證
+    let offlineTickets = [
+      { id: 't1', title: 'OTS 臨空豐崎營業所 租車預約單', code: 'OTS-994821', detail: 'Day 1 10:30 取車 · 含安心險', badge: '自駕憑證' },
+      { id: 't2', title: '中華航空 CI120 台北 → 那霸 電子機票', code: 'E-TKT 297-884120', detail: '08:15 TPE T2 起飛 · 座位 18A / 18B', badge: '機票 QR' },
+      { id: 't3', title: '沖繩美麗海水族館 電子門票 (2張)', code: 'KLK-773019', detail: 'QR Code 掃描直接入場 · 免換票', badge: '景點門票' }
+    ];
+
+    // 行程階段狀態：'prep' | 'day1' | 'day2' | 'day3' | 'return'
+    let activePhase = 'day1';
+
+    // 行前準備：行李清單 (共用同步 + 個人必帶)
+    let prepChecklists = {
+      shared: [
+        { id: 's1', text: '萬用轉接頭 & 多孔快充頭', owner: '威沅', done: true },
+        { id: 's2', text: '20000mAh 行動電源 (需手提上機)', owner: '威沅', done: true },
+        { id: 's3', text: '車用手機支架 & 車充線 (沖繩自駕)', owner: '旅伴 B', done: false },
+        { id: 's4', text: '常備腸胃藥、止痛藥、OK繃', owner: '旅伴 B', done: false }
+      ],
+      personal: [
+        { id: 'p1', text: '護照正本 (效期 6 個月以上)', done: true },
+        { id: 'p2', text: '台灣駕照正本 ＋ 駕照日文譯本', done: true },
+        { id: 'p3', text: '日本 eSIM / 漫遊開通設定', done: false },
+        { id: 'p4', text: '太陽眼鏡、防曬乳與薄外套', done: false }
+      ]
+    };
+
+    // 每日行程時間軸 (含 Transit Connector 與 Hard Time Anchor 硬性時間錨點)
+    let itineraryDays = {
+      day1: {
+        label: 'Day 1',
+        date: '10/15 (四)',
+        theme: '那霸抵達 → 美國村海景燒肉',
+        items: [
+          {
+            id: 1,
+            time: '10:30',
+            title: 'OTS 臨空豐崎營業所取車',
+            tag: '自駕起點',
+            isHardAnchor: true,
+            leaveAlert: '下機領行李後直接搭乘機場接駁車',
+            note: '檢查車身外觀拍照存證，設定車用導航 MapCode',
+            done: true,
+            transitNext: { mode: '🚗 自駕約 35 分鐘', route: '走國道 58 號北上 · 沿途海岸線', tip: '建議停泊「泊魚市場」專用免費停車場' }
+          },
+          {
+            id: 2,
+            time: '12:15',
+            title: '泊港魚市場 (泊いゆまち) 海鮮午餐',
+            tag: '在地美食',
+            isHardAnchor: false,
+            note: '現切黑鮪魚生魚片、海膽焗烤龍蝦、海鮮丼',
+            done: false,
+            transitNext: { mode: '🚗 自駕約 25 分鐘', route: '沿國道 58 號繼續往北谷町方向', tip: '美國村免費停車場很大，建議停靠海邊區' }
+          },
+          {
+            id: 3,
+            time: '15:00',
+            title: '北谷美國村 Sunset Beach 漫步',
+            tag: '海濱逛街',
+            isHardAnchor: false,
+            note: '喝杯海景咖啡、逛美式古著小店與看日落',
+            done: false,
+            transitNext: { mode: '🚗 自駕約 22 分鐘', route: '走國道 58 號前往恩納村', tip: '⚠️ 務必預留停車時間，訂位僅保留 10 分鐘' }
+          },
+          {
+            id: 4,
+            time: '18:30',
+            title: '琉球の牛 恩納別館 (燒肉訂位)',
+            tag: '已訂位 · 2大',
+            isHardAnchor: true,
+            leaveAlert: '最晚 17:55 必須從美國村出發！',
+            note: '訂位代號 #RN-402 · 必點頂級縣產和牛拼盤',
+            done: false,
+            transitNext: null
+          }
+        ]
+      },
+      day2: {
+        label: 'Day 2',
+        date: '10/16 (五)',
+        theme: '美麗海水族館 → 古宇利跨海大橋',
+        items: [
+          {
+            id: 21,
+            time: '09:30',
+            title: '沖繩美麗海水族館 (黑潮之海)',
+            tag: '電子門票',
+            isHardAnchor: false,
+            note: '建議先衝黑潮之海看鯨鯊，11:00 有海豚劇場表演',
+            done: false,
+            transitNext: { mode: '🚗 自駕約 28 分鐘', route: '經本部町跨過古宇利大橋', tip: '橋頭兩側有展望停車位可拍絕美果凍海' }
+          },
+          {
+            id: 22,
+            time: '13:00',
+            title: '古宇利島 蝦蝦飯 (KOURI SHRIMP)',
+            tag: '人氣排隊',
+            isHardAnchor: false,
+            note: '蒜香奶油蝦蝦飯，二樓露台可直接俯瞰跨海大橋',
+            done: false,
+            transitNext: { mode: '🚗 自駕約 55 分鐘', route: '走沖繩自動車道南下返回那霸市區', tip: '高速公路需抽通行券，下交流道走一般車道繳費' }
+          },
+          {
+            id: 23,
+            time: '19:00',
+            title: '國際通屋台村 居酒屋巡禮',
+            tag: '夜間美食',
+            isHardAnchor: false,
+            note: '體驗沖繩苦瓜炒蛋、Orion 生啤酒與石垣牛串燒',
+            done: false,
+            transitNext: null
+          }
+        ]
+      },
+      day3: {
+        label: 'Day 3',
+        date: '10/17 (六)',
+        theme: '波上宮參拜 → 還車與那霸機場返程',
+        items: [
+          {
+            id: 31,
+            time: '09:30',
+            title: '波上宮 & 波之上海灘',
+            tag: '懸崖神社',
+            isHardAnchor: false,
+            note: '購買限定書包御守，參拜完可至旁邊海灘散步',
+            done: false,
+            transitNext: { mode: '🚗 自駕約 18 分鐘', route: '前往豐見城瀨長島', tip: '靠近機場，適合安排為最後一站' }
+          },
+          {
+            id: 32,
+            time: '12:00',
+            title: '瀨長島 Umikaji Terrace 幸福鬆餅',
+            tag: '地中海白屋',
+            isHardAnchor: false,
+            note: '看飛機起降與無敵海景，順便做最後伴手禮採買',
+            done: false,
+            transitNext: { mode: '⛽ 加油＋自駕 12 分鐘', route: '先至 ENEOS 豐崎站加滿 Regular 油並留收據', tip: '⚠️ 還車前必須加滿油 (Full Tank)' }
+          },
+          {
+            id: 33,
+            time: '16:00',
+            title: 'OTS 營業所還車 → 接駁往那霸機場',
+            tag: '還車硬性期限',
+            isHardAnchor: true,
+            leaveAlert: '最晚 15:25 離開瀨長島（含加油時間）！',
+            note: '出示最後一張加油收據，搭乘接駁車約 15 分鐘抵機場',
+            done: false,
+            transitNext: null
+          }
+        ]
+      }
+    };
+
+    // 回國前確認清單
+    let preReturnChecklist = [
+      {
+        group: '🧳 行李與飛安分類確認',
+        items: [
+          { id: 'r1', text: '行動電源、備用鋰電池全部取出放「隨身手提行李」', done: false },
+          { id: 'r2', text: '超過 100ml 化妝水、噴霧、果凍類伴手禮已放「托運行李」', done: false },
+          { id: 'r3', text: '確認隨身與托運行李重量未超重（手提限 7kg）', done: false },
+          { id: 'r4', text: '退房死角檢查：保險箱護照/現金、浴室盥洗包、床頭充電線', done: false }
+        ]
+      },
+      {
+        group: '🇯🇵 日本退稅與自駕還車收尾',
+        items: [
+          { id: 'r5', text: '藥妝免稅透明密封袋「完全未拆封」（出境前不可打開）', done: false },
+          { id: 'r6', text: '還車前已加滿油並保留「最後一張加油收據」給店員核對', done: false },
+          { id: 'r7', text: '車內置物箱、ETC/手機架、後車廂個人物品已清空', done: false }
+        ]
+      },
+      {
+        group: '💳 帳務與網路切換收尾',
+        items: [
+          { id: 'r8', text: '打開「記帳分帳」完成旅伴間最終轉帳結算', done: false },
+          { id: 'r9', text: '上飛機前提醒切回台灣 SIM 卡 / 關閉日本漫遊', done: false }
+        ]
+      }
+    ];
+
+    // 菜單資料與飲食禁忌篩選器
+    let menuPages = [
+      { id: 1, label: '第 1 頁：燒肉與主食' },
+      { id: 2, label: '第 2 頁：一品料理與飲品' }
+    ];
+    let activeMenuPage = 1;
+
+    const dietaryFilterDefs = [
+      { id: 'vegan', label: '全素' },
+      { id: 'ovo_lacto', label: '蛋奶素' },
+      { id: 'no_beef', label: '不吃牛' },
+      { id: 'no_pork', label: '不吃豬' },
+      { id: 'no_lamb', label: '不吃羊' },
+      { id: 'no_seafood', label: '不吃海鮮/生食' },
+      { id: 'no_alcohol', label: '不含酒類' },
+      { id: 'no_nuts', label: '無堅果' }
+    ];
+    let activeDietaryFilters = new Set();
+
+    let menuItems = [
+      {
+        id: 'm1', pageId: 1,
+        jpName: '県産黒毛和牛 特選カルビ',
+        zhName: '沖繩縣產黑毛和牛 特選牛五花',
+        desc: '油花豐富均勻，附檸檬汁與秘製燒肉醬。',
+        priceJpy: 2480,
+        tags: ['含牛', '含酒/味醂'],
+        contains: { beef: true, pork: false, lamb: false, seafood: false, alcohol: true, nuts: false, animal: true, eggDairy: false }
+      },
+      {
+        id: 'm2', pageId: 1,
+        jpName: 'アグー豚 バラ焼きしゃぶ',
+        zhName: '沖繩阿古豬 五花薄切燒肉',
+        desc: '沖繩名產阿古豬，肉質甘甜無腥味，推薦搭配柚子醋。',
+        priceJpy: 1680,
+        tags: ['含豬'],
+        contains: { beef: false, pork: true, lamb: false, seafood: false, alcohol: false, nuts: false, animal: true, eggDairy: false }
+      },
+      {
+        id: 'm3', pageId: 1,
+        jpName: '石焼ビビンバ（お肉抜き可）',
+        zhName: '韓式石鍋拌飯（含溫泉蛋・可去肉）',
+        desc: '香脆鍋巴搭配五色時蔬與溫泉蛋，勾選蛋奶素時可請店員去肉。',
+        priceJpy: 1150,
+        tags: ['蛋奶素可', '含蛋'],
+        contains: { beef: false, pork: false, lamb: false, seafood: false, alcohol: false, nuts: false, animal: false, eggDairy: true }
+      },
+      {
+        id: 'm4', pageId: 1,
+        jpName: '沖縄野菜の盛り合わせ',
+        zhName: '沖繩島野菜炭烤拼盤',
+        desc: '紅芋、島南瓜、青椒與杏鮑菇，純鹽烤調味。',
+        priceJpy: 780,
+        tags: ['全素可', '純蔬食'],
+        contains: { beef: false, pork: false, lamb: false, seafood: false, alcohol: false, nuts: false, animal: false, eggDairy: false }
+      },
+      {
+        id: 'm5', pageId: 2,
+        jpName: '海ぶどうと近海マグロのサラダ',
+        zhName: '沖繩海葡萄與新鮮鮪魚生魚片沙拉',
+        desc: '爽脆海葡萄搭配當日現撈黑鮪魚生魚片與和風醬。',
+        priceJpy: 980,
+        tags: ['含海鮮/生食'],
+        contains: { beef: false, pork: false, lamb: false, seafood: true, alcohol: false, nuts: false, animal: true, eggDairy: false }
+      },
+      {
+        id: 'm6', pageId: 2,
+        jpName: 'ジーマーミ豆腐（ピーナッツ豆腐）',
+        zhName: '沖繩傳統花生豆腐',
+        desc: '口感綿密Q彈的沖繩特色花生豆腐，淋上微甜醬油膏。',
+        priceJpy: 550,
+        tags: ['全素可', '⚠️ 含花生堅果'],
+        contains: { beef: false, pork: false, lamb: false, seafood: false, alcohol: false, nuts: true, animal: false, eggDairy: false }
+      },
+      {
+        id: 'm7', pageId: 2,
+        jpName: 'シークヮーサーサワー（アルコール）',
+        zhName: '沖繩香檬沙瓦（含酒精）',
+        desc: '使用沖繩產香檬原汁調製的清爽氣泡調酒。',
+        priceJpy: 620,
+        tags: ['⚠️ 含酒精'],
+        contains: { beef: false, pork: false, lamb: false, seafood: false, alcohol: true, nuts: false, animal: false, eggDairy: false }
+      },
+      {
+        id: 'm8', pageId: 2,
+        jpName: 'さんぴん茶（ジャスミン茶・アイス）',
+        zhName: '沖繩香片茉莉花茶（無糖冰飲）',
+        desc: '解膩必備的沖繩國民無酒精茶飲。',
+        priceJpy: 380,
+        tags: ['全素可', '無酒精'],
+        contains: { beef: false, pork: false, lamb: false, seafood: false, alcohol: false, nuts: false, animal: false, eggDairy: false }
+      }
+    ];
+
+    let cart = { 'm1': 1, 'm2': 1, 'm8': 2 };
+
+    // 沖繩景點導覽資料
+    const landmarksDB = [
+      {
+        id: 'shuri',
+        shortName: '首里城 正殿',
+        name: '首里城公園 (Shurijo Castle)',
+        location: '沖繩縣那霸市首里金城町',
+        era: '琉球王國政治與文化中心 · 世界遺產',
+        image: 'https://images.unsplash.com/photo-1590559899731-a382839e5549?auto=format&fit=crop&w=800&q=80',
+        summary: '首里城曾是琉球王國統治沖繩長達 450 年的王宮，融合中國紫禁城與日本建築美學，標誌性的朱紅色正殿與龍柱展現獨特的海洋王國文化。',
+        highlights: ['守禮門「守禮之邦」匾額', '瑞泉門與漏刻門', '正殿龍柱琉球工藝', '西台俯瞰那霸市景與慶良間群島'],
+        audioText: '歡迎來到琉球王國的歷史心臟，首里城。這座王宮融合了中國與日本的建築風格，象徵著琉球作為海上貿易樞紐的輝煌歷史。參觀時別忘了在守禮門前合影，並前往西台俯瞰整個那霸市區與東海海景。'
+      },
+      {
+        id: 'naminoue',
+        shortName: '波上宮',
+        name: '波上宮 (Naminoue Shrine)',
+        location: '沖繩縣那霸市若狹',
+        era: '琉球八社之首 · 懸崖上的守護神社',
+        image: 'https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&w=800&q=80',
+        summary: '建在俯瞰那霸港的珊瑚礁懸崖上，自古以來是往來船隻祈求航海平安與豐收的信仰中心，被尊為「琉球八社」之首。',
+        highlights: ['懸崖珊瑚礁地形奇觀', '限定紅型風書包御守', '神社旁波之上海灘'],
+        audioText: '您現在看到的是矗立在珊瑚礁斷崖上的波上宮。過去遠航的琉球船隻出海前，都會望向懸崖上的波上宮祈求平安。參拜完後，推薦沿著階梯走到旁邊的波之上海灘，從海上視角回望整座建在峭壁上的神社。'
+      },
+      {
+        id: 'churaumi',
+        shortName: '美麗海水族館',
+        name: '沖繩美麗海水族館 · 黑潮之海',
+        location: '沖繩縣國頭郡本部町',
+        era: '世界級巨型水槽 · 鯨鯊與鬼蝠魟',
+        image: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80',
+        summary: '以沖繩周邊暖流「黑潮」為主題，擁有高達 8.2 公尺、寬 22.5 公尺的巨型壓克力觀景窗，能近距離仰望長達 8.8 公尺的鯨鯊悠游。',
+        highlights: ['黑潮之海巨型水槽', '人工繁殖鬼蝠魟', '深海之謎發光生物區', '戶外免費海豚劇場'],
+        audioText: '眼前這座容量高達七千五百立方公尺的巨型水槽，重現了沖繩外海的黑潮生態。您可以看到世界最大的魚類鯨鯊，與成群的鬼蝠魟在頭頂優雅滑行，展現海洋生命力的震撼。'
+      }
+    ];
+    let activeLandmarkIdx = 0;
+    let isSpeaking = false;
+
+    // 多人記帳分帳資料
+    let members = ['威沅', '旅伴 B'];
+    let expenses = [
+      { id: 'e1', title: 'OTS 租車費 (含安心險)', amount: 18500, paidBy: '威沅', splitAmong: ['威沅', '旅伴 B'], time: 'Day 1 10:35' },
+      { id: 'e2', title: '泊港魚市場海鮮丼午餐', amount: 4200, paidBy: '旅伴 B', splitAmong: ['威沅', '旅伴 B'], time: 'Day 1 12:40' },
+      { id: 'e3', title: '美國村海景咖啡廳', amount: 1650, paidBy: '旅伴 B', splitAmong: ['威沅', '旅伴 B'], time: 'Day 1 15:45' }
+    ];
+
+    // ==========================================
+    // 2. 通用輔助函式
+    // ==========================================
+    function formatLocal(num) {
+      return `${currencyState.symbol}${Math.round(num).toLocaleString()}`;
+    }
+    function toTwd(localAmount) {
+      return Math.round(localAmount * currencyState.rate);
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2400);
+    }
+
+    function switchTab(tabName) {
+      ['itinerary', 'menu', 'lens', 'expense'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-${t}`);
+        btn.classList.remove('text-coral', 'bg-coralSoft/70');
+        btn.classList.add('text-muted');
+      });
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      activeBtn.classList.remove('text-muted');
+      activeBtn.classList.add('text-coral', 'bg-coralSoft/70');
+
+      updateFloatingCart();
+      document.getElementById('app-content').scrollTop = 0;
+    }
+
+    // ==========================================
+    // 3. 頂部工具列：房間同步、離線票券夾、隨手匯率
+    // ==========================================
+    function openRoomVaultModal() {
+      renderTicketsList();
+      document.getElementById('room-vault-modal').classList.remove('hidden');
+    }
+    function closeRoomVaultModal() {
+      document.getElementById('room-vault-modal').classList.add('hidden');
+    }
+    function copyInviteCode() {
+      const dummy = document.createElement('input');
+      dummy.value = 'https://tripmate.app/join/OKINAWA-8492';
+      document.body.appendChild(dummy);
+      dummy.select();
+      document.execCommand('copy');
+      document.body.removeChild(dummy);
+      showToast('已複製房間邀請連結，可貼到 LINE 給旅伴！');
+    }
+
+    function renderTicketsList() {
+      document.getElementById('ticket-count-dot').textContent = offlineTickets.length;
+      const el = document.getElementById('tickets-list-container');
+      el.innerHTML = offlineTickets.map(t => `
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold bg-ocean/10 text-ocean px-2 py-0.5 rounded-md">${t.badge}</span>
+              <span class="text-[11px] font-mono font-bold text-coral">${t.code}</span>
+            </div>
+            <div class="text-xs font-extrabold text-ocean mt-1">${t.title}</div>
+            <div class="text-[11px] text-muted">${t.detail}</div>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-ocean font-black text-[10px] shrink-0 border border-slate-200">
+            QR
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addMockTicket() {
+      offlineTickets.unshift({
+        id: 't_' + Date.now(),
+        title: '琉球の牛 恩納別館 網路預約憑證',
+        code: 'RN-402',
+        detail: 'Day 1 18:30 · 2位大人 · 現場出示編號即可',
+        badge: '餐廳訂位'
+      });
+      renderTicketsList();
+      showToast('已新增離線憑證並同步給所有旅伴');
+    }
+
+    // 模擬旅伴即時同步操作
+    function simulateCompanionSync() {
+      // 1. 旅伴勾選共用行李
+      const unDoneShared = prepChecklists.shared.find(i => !i.done);
+      if (unDoneShared) unDoneShared.done = true;
+
+      // 2. 旅伴新增一筆消費
+      expenses.unshift({
+        id: 'e_sync_' + Date.now(),
+        title: '【旅伴同步】LAWSON 炸雞與 Orion 啤酒',
+        amount: 1420,
+        paidBy: '旅伴 B',
+        splitAmong: [...members],
+        time: '剛剛 · 已同步'
+      });
+
+      renderItineraryStage();
+      renderExpenseSection();
+      closeRoomVaultModal();
+      showToast('⚡ 收到「旅伴 B」即時同步：新增 1 筆帳目與行李更新！');
+    }
+
+    // 隨手匯率計算機
+    function openCurrencyModal() {
+      document.getElementById('currency-modal').classList.remove('hidden');
+      convertFromForeign();
+    }
+    function closeCurrencyModal() {
+      document.getElementById('currency-modal').classList.add('hidden');
+    }
+    function setCurrencyPreset(code, symbol, rate) {
+      currencyState = { code, symbol, rate };
+      ['JPY', 'CZK', 'EUR'].forEach(c => {
+        const btn = document.getElementById(`curr-btn-${c}`);
+        btn.className = c === code
+          ? 'py-2 rounded-xl text-xs font-extrabold border transition bg-ocean text-white border-ocean'
+          : 'py-2 rounded-xl text-xs font-extrabold border transition bg-white text-ocean border-slate-200';
+      });
+      document.getElementById('header-currency-pair').textContent = `${code} ⇄ TWD`;
+      document.getElementById('calc-code-label').textContent = code;
+      document.getElementById('calc-input-code').textContent = code;
+      document.getElementById('calc-symbol').textContent = symbol;
+      document.getElementById('custom-rate-input').value = rate;
+      convertFromForeign();
+      renderMenuSection();
+      renderExpenseSection();
+      showToast(`已切換幣別為 ${code} (匯率 ${rate})`);
+    }
+    function handleRateChange() {
+      const val = parseFloat(document.getElementById('custom-rate-input').value);
+      if (val > 0) {
+        currencyState.rate = val;
+        convertFromForeign();
+        renderMenuSection();
+        renderExpenseSection();
+      }
+    }
+    function convertFromForeign() {
+      const f = parseFloat(document.getElementById('calc-foreign-input').value) || 0;
+      document.getElementById('calc-twd-input').value = Math.round(f * currencyState.rate);
+    }
+    function convertFromTwd() {
+      const twd = parseFloat(document.getElementById('calc-twd-input').value) || 0;
+      document.getElementById('calc-foreign-input').value = Math.round(twd / currencyState.rate);
+    }
+
+    // ==========================================
+    // 4. TAB 1: 行程 (行前準備 + Day 1~3 + 回國前確認)
+    // ==========================================
+    function renderItineraryStage() {
+      const phases = [
+        { id: 'prep', title: '行前準備', sub: '行李/票券' },
+        { id: 'day1', title: 'Day 1', sub: '10/15' },
+        { id: 'day2', title: 'Day 2', sub: '10/16' },
+        { id: 'day3', title: 'Day 3', sub: '10/17' },
+        { id: 'return', title: '回國前確認', sub: '收尾檢查' }
+      ];
+
+      document.getElementById('phase-tabs').innerHTML = phases.map(p => {
+        const active = p.id === activePhase;
+        return `
+          <button onclick="selectPhase('${p.id}')" class="shrink-0 px-3 py-1.5 rounded-2xl text-xs font-extrabold transition flex flex-col items-center ${
+            active
+              ? 'bg-ocean text-white shadow-sm'
+              : 'bg-white text-muted hover:text-ocean border border-slate-200/80'
+          }">
+            <span>${p.title}</span>
+            <span class="text-[9px] font-medium ${active ? 'text-blue-200' : 'text-slate-400'}">${p.sub}</span>
+          </button>
+        `;
+      }).join('');
+
+      const container = document.getElementById('itinerary-stage-content');
+
+      // --- 階段 A：行前準備 (行李清單 + 離線票券入口) ---
+      if (activePhase === 'prep') {
+        const sharedDone = prepChecklists.shared.filter(i => i.done).length;
+        const personalDone = prepChecklists.personal.filter(i => i.done).length;
+        container.innerHTML = `
+          <!-- 離線票券快捷卡 -->
+          <div onclick="openRoomVaultModal()" class="cursor-pointer bg-gradient-to-r from-ocean to-oceanLight text-white rounded-3xl p-4 shadow-soft flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-bold text-blue-200 uppercase">OFFLINE VAULT · 全員共用</span>
+              <h3 class="text-sm font-extrabold mt-0.5">🎫 離線票券與租車憑證夾 (${offlineTickets.length} 張)</h3>
+              <p class="text-[11px] text-blue-100 mt-0.5">包含 OTS 租車單、機票與水族館門票，免連網秒開</p>
+            </div>
+            <span class="bg-white/15 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">查看 →</span>
+          </div>
+
+          <!-- 共用物品 (旅伴即時同步) -->
+          <div class="bg-white rounded-3xl p-4 shadow-card border border-slate-100 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-extrabold text-ocean">🧳 共用行李清單 (旅伴同步)</h3>
+                <p class="text-[11px] text-muted">帶一份就好，勾選後旅伴手機同步更新</p>
+              </div>
+              <span class="text-xs font-extrabold text-coral bg-coralSoft px-2.5 py-1 rounded-full">${sharedDone}/${prepChecklists.shared.length}</span>
+            </div>
+
+            <div class="space-y-2">
+              ${prepChecklists.shared.map(item => `
+                <div onclick="togglePrepItem('shared', '${item.id}')" class="cursor-pointer flex items-center justify-between p-2.5 rounded-2xl border transition ${
+                  item.done ? 'bg-slate-50 border-slate-100 opacity-65' : 'bg-cream/60 border-slate-200/70 hover:border-coral'
+                }">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-5 h-5 rounded-lg border-2 flex items-center justify-center ${item.done ? 'bg-mint border-mint text-white' : 'border-slate-300 bg-white'}">
+                      ${item.done ? '✓' : ''}
+                    </div>
+                    <span class="text-xs font-bold text-ocean ${item.done ? 'line-through' : ''}">${item.text}</span>
+                  </div>
+                  <span class="text-[10px] font-bold bg-white text-ocean border border-slate-200 px-2 py-0.5 rounded-lg shrink-0">${item.owner}帶</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 個人必帶 (獨立勾選) -->
+          <div class="bg-white rounded-3xl p-4 shadow-card border border-slate-100 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-extrabold text-ocean">🎒 個人必帶清單 (獨立檢查)</h3>
+                <p class="text-[11px] text-muted">沖繩自駕別忘了「台灣駕照正本＋日文譯本」</p>
+              </div>
+              <span class="text-xs font-extrabold text-ocean bg-slate-100 px-2.5 py-1 rounded-full">${personalDone}/${prepChecklists.personal.length}</span>
+            </div>
+
+            <div class="space-y-2">
+              ${prepChecklists.personal.map(item => `
+                <div onclick="togglePrepItem('personal', '${item.id}')" class="cursor-pointer flex items-center gap-2.5 p-2.5 rounded-2xl border transition ${
+                  item.done ? 'bg-slate-50 border-slate-100 opacity-65' : 'bg-cream/60 border-slate-200/70 hover:border-ocean'
+                }">
+                  <div class="w-5 h-5 rounded-lg border-2 flex items-center justify-center ${item.done ? 'bg-mint border-mint text-white' : 'border-slate-300 bg-white'}">
+                    ${item.done ? '✓' : ''}
+                  </div>
+                  <span class="text-xs font-bold text-ocean ${item.done ? 'line-through' : ''}">${item.text}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // --- 階段 C：回國前確認 (Pre-return Checklist) ---
+      if (activePhase === 'return') {
+        const allReturnItems = preReturnChecklist.flatMap(g => g.items);
+        const doneCount = allReturnItems.filter(i => i.done).length;
+        container.innerHTML = `
+          <div class="bg-gradient-to-r from-ocean to-oceanLight text-white rounded-3xl p-4 shadow-soft flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-bold text-coral uppercase">PRE-RETURN CHECKLIST</span>
+              <h3 class="text-base font-extrabold mt-0.5">回國前一晚 & 機場退房總檢查</h3>
+              <p class="text-[11px] text-blue-100 mt-0.5">完成度 ${doneCount} / ${allReturnItems.length} 項 · 安心返台不漏東西</p>
+            </div>
+            <button onclick="switchTab('expense')" class="bg-coral text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-md shrink-0">
+              去結算分帳 →
+            </button>
+          </div>
+
+          ${preReturnChecklist.map((group, gIdx) => `
+            <div class="bg-white rounded-3xl p-4 shadow-card border border-slate-100 space-y-2.5">
+              <h4 class="text-xs font-extrabold text-ocean">${group.group}</h4>
+              <div class="space-y-2">
+                ${group.items.map(item => `
+                  <div onclick="toggleReturnItem(${gIdx}, '${item.id}')" class="cursor-pointer flex items-start gap-2.5 p-2.5 rounded-2xl border transition ${
+                    item.done ? 'bg-slate-50 border-slate-100 opacity-65' : 'bg-cream/60 border-slate-200/70 hover:border-coral'
+                  }">
+                    <div class="w-5 h-5 mt-0.5 rounded-lg border-2 flex items-center justify-center shrink-0 ${item.done ? 'bg-mint border-mint text-white' : 'border-slate-300 bg-white'}">
+                      ${item.done ? '✓' : ''}
+                    </div>
+                    <span class="text-xs font-bold text-ocean leading-relaxed ${item.done ? 'line-through' : ''}">${item.text}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        `;
+        return;
+      }
+
+      // --- 階段 B：每日時間軸 (含硬性時間錨點橫幅 + 兩站間交通連接卡片) ---
+      const dayData = itineraryDays[activePhase];
+      const nextHardAnchor = dayData.items.find(i => i.isHardAnchor && !i.done);
+
+      container.innerHTML = `
+        <!-- 頂部：硬性時間錨點主動提醒橫幅 -->
+        ${nextHardAnchor ? `
+          <div class="bg-coralSoft border border-coral/30 rounded-2xl p-3 flex items-start gap-2.5 shadow-xs">
+            <div class="w-8 h-8 rounded-xl bg-coral text-white flex items-center justify-center shrink-0 text-sm animate-pulse">⏰</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold text-coral uppercase tracking-wider">硬性時間錨點提醒</span>
+                <span class="text-[10px] font-bold bg-white text-coral px-2 py-0.5 rounded-full border border-coral/20">準時關鍵</span>
+              </div>
+              <div class="text-xs font-extrabold text-ocean mt-0.5">${nextHardAnchor.time} ${nextHardAnchor.title}</div>
+              <div class="text-[11px] font-bold text-coral mt-0.5">👉 ${nextHardAnchor.leaveAlert || '請預留交通與停車緩衝時間'}</div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- 當日主題標題 -->
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <span class="text-[11px] font-bold text-muted">${dayData.label} · ${dayData.date}</span>
+            <h3 class="text-sm font-extrabold text-ocean">${dayData.theme}</h3>
+          </div>
+          <span class="text-[10px] text-muted bg-white px-2.5 py-1 rounded-full border border-slate-200/70">點鈴鐺可切換硬性提醒</span>
+        </div>
+
+        <!-- 時間軸卡片與兩站間交通連接器 -->
+        <div class="space-y-1">
+          ${dayData.items.map(item => `
+            <div class="space-y-1">
+              <!-- 景點/餐廳主卡片 -->
+              <div class="bg-white rounded-2xl p-3.5 shadow-card border ${item.isHardAnchor ? 'border-coral/40 ring-1 ring-coral/15' : 'border-slate-100'} transition ${item.done ? 'opacity-60' : ''}">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-black px-2 py-0.5 rounded-lg ${item.isHardAnchor ? 'bg-coral text-white' : 'bg-ocean/10 text-ocean'}">${item.time}</span>
+                    <span class="text-[10px] font-bold bg-slate-100 text-muted px-2 py-0.5 rounded-lg">${item.tag}</span>
+                    ${item.isHardAnchor ? '<span class="text-[10px] font-extrabold text-coral bg-coralSoft px-2 py-0.5 rounded-lg">🔔 硬性提醒</span>' : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="toggleHardAnchor(${item.id})" class="p-1.5 rounded-lg text-xs transition ${item.isHardAnchor ? 'bg-coralSoft text-coral' : 'bg-slate-100 text-slate-400 hover:text-ocean'}" title="切換硬性時間提醒">
+                      🔔
+                    </button>
+                    <button onclick="toggleDayItemDone(${item.id})" class="text-[11px] font-extrabold px-2 py-1 rounded-lg ${item.done ? 'bg-mint/15 text-mint' : 'bg-slate-100 text-muted hover:text-ocean'}">
+                      ${item.done ? '✓ 完成' : '打勾'}
+                    </button>
+                  </div>
+                </div>
+
+                <h4 class="text-sm font-extrabold text-ocean ${item.done ? 'line-through' : ''}">${item.title}</h4>
+                <p class="text-xs text-slate-600 mt-1 leading-relaxed">${item.note}</p>
+              </div>
+
+              <!-- 內嵌兩站間交通連接器 (Transit Connector) -->
+              ${item.transitNext ? `
+                <div class="pl-5 py-1 flex items-center gap-2">
+                  <div class="w-0.5 h-8 bg-slate-300 rounded-full"></div>
+                  <div class="flex-1 bg-slate-100/90 hover:bg-slate-200/70 transition rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-[11px] font-extrabold text-ocean">${item.transitNext.mode} <span class="font-normal text-muted">｜${item.transitNext.route}</span></div>
+                      <div class="text-[10px] text-slate-500 mt-0.5">💡 ${item.transitNext.tip}</div>
+                    </div>
+                    <button onclick="showToast('已開啟外部地圖導航路線')" class="shrink-0 text-[10px] font-extrabold bg-white text-ocean border border-slate-200 px-2 py-1 rounded-lg shadow-2xs">
+                      導航 ↗
+                    </button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function selectPhase(phaseId) {
+      activePhase = phaseId;
+      renderItineraryStage();
+    }
+
+    function togglePrepItem(type, id) {
+      const list = prepChecklists[type];
+      const item = list.find(i => i.id === id);
+      if (item) {
+        item.done = !item.done;
+        renderItineraryStage();
+        if (type === 'shared') showToast(`已同步更新共用行李「${item.text}」`);
+      }
+    }
+
+    function toggleReturnItem(gIdx, id) {
+      const item = preReturnChecklist[gIdx].items.find(i => i.id === id);
+      if (item) {
+        item.done = !item.done;
+        renderItineraryStage();
+      }
+    }
+
+    function toggleDayItemDone(itemId) {
+      const item = itineraryDays[activePhase].items.find(i => i.id === itemId);
+      if (item) {
+        item.done = !item.done;
+        renderItineraryStage();
+      }
+    }
+
+    function toggleHardAnchor(itemId) {
+      const item = itineraryDays[activePhase].items.find(i => i.id === itemId);
+      if (item) {
+        item.isHardAnchor = !item.isHardAnchor;
+        if (item.isHardAnchor && !item.leaveAlert) {
+          item.leaveAlert = `請於 ${item.time} 前準時抵達（系統已計入前一站移動時間）`;
+        }
+        renderItineraryStage();
+        showToast(item.isHardAnchor ? `⏰ 已將「${item.title}」設為硬性時間提醒` : '已取消硬性時間提醒');
+      }
+    }
+
+    // 匯入行程 Modal
+    function openImportModal() { document.getElementById('import-modal').classList.remove('hidden'); }
+    function closeImportModal() { document.getElementById('import-modal').classList.add('hidden'); }
+    function fillSampleImportText() {
+      document.getElementById('raw-itinerary-input').value = '17:30 暖暮拉麵 牧志店晚餐\n20:00 唐吉訶德國際通店免稅採購（記得帶護照）';
+    }
+    function runItineraryImport() {
+      const text = document.getElementById('raw-itinerary-input').value.trim();
+      if (!text) {
+        showToast('請先輸入行程文字或點擊「填入範例」');
+        return;
+      }
+      if (!['day1', 'day2', 'day3'].includes(activePhase)) activePhase = 'day1';
+      itineraryDays[activePhase].items.push({
+        id: Date.now(),
+        time: '20:30',
+        title: text.split('\n')[0].slice(0, 22),
+        tag: 'AI 匯入',
+        isHardAnchor: text.includes('提醒') || text.includes('訂位'),
+        leaveAlert: '系統已自動計算前一站車程並設定出發提醒',
+        note: text,
+        done: false,
+        transitNext: null
+      });
+      document.getElementById('raw-itinerary-input').value = '';
+      closeImportModal();
+      renderItineraryStage();
+      showToast('✨ 已將文字解析加入當日時間軸並同步給旅伴！');
+    }
+
+    // ==========================================
+    // 5. TAB 2: 掃菜單 + 飲食禁忌篩選 + 大字點餐卡
+    // ==========================================
+    function renderMenuSection() {
+      // 渲染多頁切換 Tabs
+      document.getElementById('menu-pages-tabs').innerHTML = menuPages.map(p => {
+        const active = p.id === activeMenuPage;
+        return `
+          <button onclick="selectMenuPage(${p.id})" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${
+            active ? 'bg-ocean text-white' : 'bg-slate-100 text-muted hover:text-ocean'
+          }">${p.label}</button>
+        `;
+      }).join('');
+
+      // 渲染飲食禁忌篩選器
+      const filterCountEl = document.getElementById('active-filter-count');
+      if (activeDietaryFilters.size > 0) {
+        filterCountEl.textContent = activeDietaryFilters.size;
+        filterCountEl.classList.remove('hidden');
+      } else {
+        filterCountEl.classList.add('hidden');
+      }
+
+      document.getElementById('dietary-filters-bar').innerHTML = dietaryFilterDefs.map(f => {
+        const active = activeDietaryFilters.has(f.id);
+        return `
+          <button onclick="toggleDietaryFilter('${f.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+            active
+              ? 'bg-coral text-white border-coral shadow-2xs'
+              : 'bg-cream text-ocean border-slate-200 hover:border-coral'
+          }">${active ? '✓ ' : ''}${f.label}</button>
+        `;
+      }).join('');
+
+      // 判斷每道菜是否符合當前篩選條件
+      const hideRestricted = document.getElementById('toggle-hide-restricted').checked;
+      const pageDishes = menuItems.filter(m => m.pageId === activeMenuPage);
+
+      const evaluated = pageDishes.map(dish => {
+        const conflicts = [];
+        const c = dish.contains;
+        if (activeDietaryFilters.has('vegan') && (c.animal || c.eggDairy)) conflicts.push('非全素');
+        if (activeDietaryFilters.has('ovo_lacto') && c.animal) conflicts.push('含葷食');
+        if (activeDietaryFilters.has('no_beef') && c.beef) conflicts.push('含牛肉');
+        if (activeDietaryFilters.has('no_pork') && c.pork) conflicts.push('含豬肉');
+        if (activeDietaryFilters.has('no_lamb') && c.lamb) conflicts.push('含羊肉');
+        if (activeDietaryFilters.has('no_seafood') && c.seafood) conflicts.push('含海鮮/生食');
+        if (activeDietaryFilters.has('no_alcohol') && c.alcohol) conflicts.push('含酒類');
+        if (activeDietaryFilters.has('no_nuts') && c.nuts) conflicts.push('含堅果');
+        return { dish, conflicts, isSafe: conflicts.length === 0 };
+      });
+
+      const visibleDishes = hideRestricted ? evaluated.filter(e => e.isSafe) : evaluated;
+      const listEl = document.getElementById('menu-items-container');
+
+      if (visibleDishes.length === 0) {
+        listEl.innerHTML = `<div class="bg-white rounded-3xl p-8 text-center text-xs text-muted">此頁沒有完全符合所有篩選條件的餐點，可切換至其他頁面或取消部分篩選。</div>`;
+        updateFloatingCart();
+        return;
+      }
+
+      listEl.innerHTML = visibleDishes.map(({ dish, conflicts, isSafe }) => {
+        const qty = cart[dish.id] || 0;
+        const hasFilter = activeDietaryFilters.size > 0;
+        return `
+          <div class="bg-white rounded-3xl p-3.5 shadow-card border transition ${
+            hasFilter && !isSafe
+              ? 'border-rose-200 bg-rose-50/30 opacity-60'
+              : hasFilter && isSafe
+                ? 'border-mint/50 ring-1 ring-mint/20'
+                : 'border-slate-100'
+          }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${hasFilter && isSafe ? '<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">✓ 符合飲食條件</span>' : ''}
+                  ${!isSafe ? `<span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md">⚠️ 避開：${conflicts.join('、')}</span>` : ''}
+                  ${dish.tags.map(t => `<span class="text-[10px] font-semibold bg-slate-100 text-muted px-2 py-0.5 rounded-md">${t}</span>`).join('')}
+                </div>
+                <h3 class="text-sm font-extrabold text-ocean pt-1">${dish.zhName}</h3>
+                <p class="text-[11px] font-medium text-muted">${dish.jpName}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-sm font-black text-ocean">${formatLocal(dish.priceJpy)}</div>
+                <div class="text-[11px] font-bold text-coral">≈ NT$ ${toTwd(dish.priceJpy)}</div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2.5 mt-2 border-t border-slate-100">
+              <p class="text-[11px] text-slate-600 line-clamp-1 pr-2">${dish.desc}</p>
+              <div class="flex items-center gap-2 bg-cream rounded-full p-1 border border-slate-200/70 shrink-0">
+                <button onclick="updateCartQty('${dish.id}', -1)" class="w-6 h-6 rounded-full bg-white text-ocean font-extrabold shadow-2xs active:scale-90 transition flex items-center justify-center">−</button>
+                <span class="w-4 text-center text-xs font-extrabold text-ocean">${qty}</span>
+                <button onclick="updateCartQty('${dish.id}', 1)" class="w-6 h-6 rounded-full bg-coral text-white font-extrabold shadow-2xs active:scale-90 transition flex items-center justify-center">+</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateFloatingCart();
+    }
+
+    function selectMenuPage(pageId) {
+      activeMenuPage = pageId;
+      renderMenuSection();
+    }
+
+    function toggleDietaryFilter(filterId) {
+      if (activeDietaryFilters.has(filterId)) {
+        activeDietaryFilters.delete(filterId);
+      } else {
+        activeDietaryFilters.add(filterId);
+      }
+      renderMenuSection();
+    }
+
+    function scanNewMenuPage() {
+      const btn = document.getElementById('btn-scan-page');
+      const banner = document.getElementById('menu-scanning-banner');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      banner.classList.remove('hidden');
+
+      setTimeout(() => {
+        const nextId = menuPages.length + 1;
+        menuPages.push({ id: nextId, label: `第 ${nextId} 頁：本日限定甜點` });
+        menuItems.push(
+          {
+            id: 'm_new_1_' + Date.now(),
+            pageId: nextId,
+            jpName: '紅いもタルトと黒糖アイス',
+            zhName: '沖繩紫薯塔佐黑糖冰淇淋',
+            desc: '現烤溫熱沖繩紅芋塔搭配手工波照間黑糖冰淇淋。',
+            priceJpy: 720,
+            tags: ['蛋奶素可', '含乳製品'],
+            contains: { beef: false, pork: false, lamb: false, seafood: false, alcohol: false, nuts: false, animal: false, eggDairy: true }
+          },
+          {
+            id: 'm_new_2_' + Date.now(),
+            pageId: nextId,
+            jpName: 'ブルーシール 塩ちんすこう',
+            zhName: 'Blue Seal 海鹽金楚糕冰淇淋',
+            desc: '沖繩必吃經典口味，鹹甜金楚糕餅乾碎融入香草奶香。',
+            priceJpy: 480,
+            tags: ['含豬油(金楚糕)', '含乳製品'],
+            contains: { beef: false, pork: true, lamb: false, seafood: false, alcohol: false, nuts: false, animal: true, eggDairy: true }
+          }
+        );
+        banner.classList.add('hidden');
+        btn.disabled = false;
+        activeMenuPage = nextId;
+        renderMenuSection();
+        showToast(`✨ 第 ${nextId} 頁菜單掃描完成！自動標註豬油與奶蛋成分`);
+      }, 900);
+    }
+
+    function updateCartQty(id, delta) {
+      const next = Math.max(0, (cart[id] || 0) + delta);
+      if (next === 0) delete cart[id];
+      else cart[id] = next;
+      renderMenuSection();
+    }
+
+    function updateFloatingCart() {
+      const bar = document.getElementById('floating-cart-bar');
+      const isMenuTab = !document.getElementById('tab-menu').classList.contains('hidden');
+      let totalQty = 0;
+      let totalLocal = 0;
+      Object.entries(cart).forEach(([id, qty]) => {
+        const item = menuItems.find(m => m.id === id);
+        if (item && qty > 0) {
+          totalQty += qty;
+          totalLocal += item.priceJpy * qty;
+        }
+      });
+
+      if (isMenuTab && totalQty > 0) {
+        bar.classList.remove('hidden');
+        document.getElementById('cart-total-qty').textContent = totalQty;
+        document.getElementById('cart-total-jpy').textContent = formatLocal(totalLocal);
+        document.getElementById('cart-total-twd').textContent = toTwd(totalLocal).toLocaleString();
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function openOrderCardModal() {
+      let totalLocal = 0;
+      let html = '';
+      Object.entries(cart).forEach(([id, qty]) => {
+        const item = menuItems.find(m => m.id === id);
+        if (item && qty > 0) {
+          totalLocal += item.priceJpy * qty;
+          html += `
+            <div class="bg-white text-ocean rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-md">
+              <div>
+                <div class="text-base font-black leading-snug">${item.jpName}</div>
+                <div class="text-xs font-bold text-muted">${item.zhName} · ${formatLocal(item.priceJpy)}</div>
+              </div>
+              <div class="shrink-0 bg-coral text-white px-3 py-1.5 rounded-xl text-center">
+                <div class="text-[9px] font-bold">數量</div>
+                <div class="text-lg font-black">× ${qty}</div>
+              </div>
+            </div>
+          `;
+        }
+      });
+      document.getElementById('order-card-list').innerHTML = html;
+      document.getElementById('modal-total-jpy').textContent = formatLocal(totalLocal);
+      document.getElementById('modal-total-twd').textContent = toTwd(totalLocal).toLocaleString();
+      document.getElementById('order-card-modal').classList.remove('hidden');
+    }
+    function closeOrderCardModal() { document.getElementById('order-card-modal').classList.add('hidden'); }
+
+    // ==========================================
+    // 6. TAB 3: 識景導覽 (Web Speech API 語音朗讀)
+    // ==========================================
+    function renderLensSection() {
+      document.getElementById('preset-landmarks-grid').innerHTML = landmarksDB.map((lm, idx) => {
+        const active = idx === activeLandmarkIdx;
+        return `
+          <button onclick="selectLandmark(${idx})" class="p-1.5 rounded-2xl border text-left transition flex flex-col gap-1 ${
+            active ? 'bg-ocean text-white border-ocean shadow-xs' : 'bg-white text-ocean border-slate-200/80 hover:border-coral'
+          }">
+            <img src="${lm.image}" alt="${lm.shortName}" class="w-full h-11 object-cover rounded-xl" onerror="this.src='https://placehold.co/200x120/0F294A/FFFFFF?text=Spot'" />
+            <span class="text-[11px] font-extrabold truncate w-full px-0.5">${lm.shortName}</span>
+          </button>
+        `;
+      }).join('');
+
+      const lm = landmarksDB[activeLandmarkIdx];
+      document.getElementById('lens-preview-img').src = lm.image;
+
+      document.getElementById('landmark-result-card').innerHTML = `
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-extrabold text-mint bg-emerald-50 px-2 py-0.5 rounded-full">✓ AI 辨識成功</span>
+            <span class="text-[11px] text-muted">${lm.location}</span>
+          </div>
+          <h2 class="text-lg font-black text-ocean mt-1">${lm.name}</h2>
+          <p class="text-xs font-bold text-coral">${lm.era}</p>
+        </div>
+
+        <!-- 語音導覽播放器 -->
+        <div class="bg-gradient-to-r from-ocean to-oceanLight text-white rounded-2xl p-3.5 space-y-2.5 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <button onclick="toggleSpeechGuide()" class="w-10 h-10 rounded-full bg-coral text-white flex items-center justify-center shadow-md active:scale-90 transition ${isSpeaking ? 'animate-pulse-ring' : ''}">
+                ${isSpeaking ? '⏸' : '▶'}
+              </button>
+              <div>
+                <div class="text-xs font-extrabold">🎧 AI 隨身語音導覽</div>
+                <div class="text-[10px] text-blue-200">${isSpeaking ? '正在語音朗讀導覽中...' : '點擊聆聽景點歷史故事'}</div>
+              </div>
+            </div>
+            ${isSpeaking ? `
+              <div class="flex items-end gap-1 h-5 px-2">
+                <span class="w-1 bg-coral rounded-full eq-1"></span>
+                <span class="w-1 bg-coral rounded-full eq-2"></span>
+                <span class="w-1 bg-coral rounded-full eq-3"></span>
+                <span class="w-1 bg-coral rounded-full eq-4"></span>
+              </div>
+            ` : '<span class="text-[10px] bg-white/15 px-2 py-0.5 rounded-md">繁中語音</span>'}
+          </div>
+          <p class="text-xs text-blue-100 bg-black/20 rounded-xl p-2.5 leading-relaxed">${lm.audioText}</p>
+        </div>
+
+        <div class="space-y-1">
+          <h3 class="text-xs font-extrabold text-ocean">文化背景簡介</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">${lm.summary}</p>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          ${lm.highlights.map(h => `<span class="text-[10px] font-bold bg-cream text-ocean border border-slate-200 px-2 py-1 rounded-xl">✨ ${h}</span>`).join('')}
+        </div>
+      `;
+    }
+
+    function selectLandmark(idx) {
+      stopSpeechGuide();
+      activeLandmarkIdx = idx;
+      triggerLandmarkScan();
+    }
+
+    function triggerLandmarkScan() {
+      stopSpeechGuide();
+      const line = document.getElementById('lens-scan-line');
+      line.classList.remove('hidden');
+      showToast('📸 AI 正在辨識景點建築特徵...');
+      setTimeout(() => {
+        line.classList.add('hidden');
+        renderLensSection();
+        showToast(`✨ 已辨識：${landmarksDB[activeLandmarkIdx].shortName}`);
+      }, 750);
+    }
+
+    function handleCustomPhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        landmarksDB[activeLandmarkIdx].image = ev.target.result;
+        triggerLandmarkScan();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function toggleSpeechGuide() {
+      if (isSpeaking) {
+        stopSpeechGuide();
+        renderLensSection();
+        return;
+      }
+      isSpeaking = true;
+      renderLensSection();
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(landmarksDB[activeLandmarkIdx].audioText);
+        utter.lang = 'zh-TW';
+        utter.rate = 1.02;
+        utter.onend = () => {
+          isSpeaking = false;
+          renderLensSection();
+        };
+        utter.onerror = () => {
+          isSpeaking = false;
+          renderLensSection();
+        };
+        window.speechSynthesis.speak(utter);
+      } else {
+        // Fallback 計時器
+        window._speechFallback = setTimeout(() => {
+          isSpeaking = false;
+          renderLensSection();
+        }, 6000);
+      }
+    }
+
+    function stopSpeechGuide() {
+      isSpeaking = false;
+      clearTimeout(window._speechFallback);
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    // ==========================================
+    // 7. TAB 4: 多人記帳分帳 + 雙幣結算計算
+    // ==========================================
+    function renderExpenseSection() {
+      // 渲染成員名單
+      document.getElementById('members-pill-bar').innerHTML = members.map(m => `
+        <span class="text-xs font-extrabold bg-ocean/10 text-ocean px-3 py-1 rounded-full flex items-center gap-1">
+          <span>👤</span><span>${m}</span>
+        </span>
+      `).join('');
+
+      // 計算總支出與每個人實付 vs 應付餘額
+      let totalLocal = 0;
+      const netBalance = {};
+      members.forEach(m => netBalance[m] = 0);
+
+      expenses.forEach(exp => {
+        totalLocal += exp.amount;
+        if (netBalance[exp.paidBy] === undefined) netBalance[exp.paidBy] = 0;
+        netBalance[exp.paidBy] += exp.amount;
+
+        const validSplitters = exp.splitAmong.filter(s => members.includes(s));
+        const share = validSplitters.length > 0 ? exp.amount / validSplitters.length : 0;
+        validSplitters.forEach(s => {
+          netBalance[s] -= share;
+        });
+      });
+
+      document.getElementById('expense-total-local').textContent = formatLocal(totalLocal);
+      document.getElementById('expense-total-twd').textContent = `NT$ ${toTwd(totalLocal).toLocaleString()}`;
+
+      // 產生最少轉帳結算建議
+      const debtors = [];
+      const creditors = [];
+      Object.entries(netBalance).forEach(([person, bal]) => {
+        if (bal < -1) debtors.push({ person, amount: -bal });
+        else if (bal > 1) creditors.push({ person, amount: bal });
+      });
+
+      const settlements = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amount, creditors[j].amount);
+        settlements.push({ from: debtors[i].person, to: creditors[j].person, amount: pay });
+        debtors[i].amount -= pay;
+        creditors[j].amount -= pay;
+        if (debtors[i].amount < 1) i++;
+        if (creditors[j].amount < 1) j++;
+      }
+
+      const settleEl = document.getElementById('settlement-summary');
+      if (settlements.length === 0) {
+        settleEl.innerHTML = `<div class="text-emerald-300">✓ 目前大家收支完全平衡，無需轉帳！</div>`;
+      } else {
+        settleEl.innerHTML = settlements.map(s => `
+          <div class="flex items-center justify-between bg-white/10 px-2.5 py-1.5 rounded-xl">
+            <span>👉 <span class="text-coral">${s.from}</span> 應給 <span class="text-emerald-300">${s.to}</span></span>
+            <span>${formatLocal(s.amount)} <span class="text-[10px] font-normal text-blue-200">(NT$ ${toTwd(s.amount).toLocaleString()})</span></span>
+          </div>
+        `).join('');
+      }
+
+      // 渲染消費明細列表
+      document.getElementById('expense-count-label').textContent = `共 ${expenses.length} 筆`;
+      document.getElementById('expense-list-container').innerHTML = expenses.map(exp => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-100 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-extrabold bg-coralSoft text-coral px-2 py-0.5 rounded-md">${exp.paidBy} 先付</span>
+              <span class="text-[10px] text-muted">${exp.time}</span>
+            </div>
+            <div class="text-xs font-extrabold text-ocean mt-1 truncate">${exp.title}</div>
+            <div class="text-[10px] text-muted mt-0.5">分攤人：${exp.splitAmong.join('、')}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-sm font-black text-ocean">${formatLocal(exp.amount)}</div>
+            <div class="text-[11px] font-bold text-muted">≈ NT$ ${toTwd(exp.amount).toLocaleString()}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 新增消費 Modal
+    let selectedPayer = '威沅';
+    let selectedSplitters = new Set(['威沅', '旅伴 B']);
+
+    function openAddExpenseModal() {
+      selectedPayer = members[0];
+      selectedSplitters = new Set(members);
+      document.querySelectorAll('.curr-code-text').forEach(el => el.textContent = currencyState.code);
+      document.getElementById('exp-title-input').value = '';
+      document.getElementById('exp-amount-input').value = '';
+      document.getElementById('exp-live-twd').textContent = '≈ NT$ 0';
+      renderExpenseModalOptions();
+      document.getElementById('add-expense-modal').classList.remove('hidden');
+    }
+    function closeAddExpenseModal() { document.getElementById('add-expense-modal').classList.add('hidden'); }
+
+    function renderExpenseModalOptions() {
+      document.getElementById('exp-payer-options').innerHTML = members.map(m => `
+        <button type="button" onclick="selectExpensePayer('${m}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+          selectedPayer === m ? 'bg-ocean text-white border-ocean' : 'bg-white text-ocean border-slate-200'
+        }">${m}</button>
+      `).join('');
+
+      document.getElementById('exp-split-options').innerHTML = members.map(m => {
+        const checked = selectedSplitters.has(m);
+        return `
+          <button type="button" onclick="toggleExpenseSplitter('${m}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+            checked ? 'bg-coral text-white border-coral' : 'bg-white text-muted border-slate-200'
+          }">${checked ? '✓ ' : ''}${m}</button>
+        `;
+      }).join('');
+    }
+
+    function selectExpensePayer(name) {
+      selectedPayer = name;
+      renderExpenseModalOptions();
+    }
+    function toggleExpenseSplitter(name) {
+      if (selectedSplitters.has(name)) {
+        if (selectedSplitters.size > 1) selectedSplitters.delete(name);
+      } else {
+        selectedSplitters.add(name);
+      }
+      renderExpenseModalOptions();
+    }
+    function updateExpenseLiveTwd() {
+      const val = parseFloat(document.getElementById('exp-amount-input').value) || 0;
+      document.getElementById('exp-live-twd').textContent = `≈ NT$ ${toTwd(val).toLocaleString()}`;
+    }
+
+    function confirmAddExpense() {
+      const title = document.getElementById('exp-title-input').value.trim();
+      const amount = parseFloat(document.getElementById('exp-amount-input').value);
+      if (!title || !amount || amount <= 0) {
+        showToast('請輸入消費項目與正確金額');
+        return;
+      }
+      expenses.unshift({
+        id: 'e_' + Date.now(),
+        title,
+        amount,
+        paidBy: selectedPayer,
+        splitAmong: Array.from(selectedSplitters),
+        time: '剛剛 · 已同步'
+      });
+      closeAddExpenseModal();
+      renderExpenseSection();
+      showToast(`已記錄「${title}」並同步給旅伴！`);
+    }
+
+    // 新增成員 Modal
+    function openAddMemberModal() { document.getElementById('add-member-modal').classList.remove('hidden'); }
+    function closeAddMemberModal() { document.getElementById('add-member-modal').classList.add('hidden'); }
+    function confirmAddMember() {
+      const name = document.getElementById('new-member-name').value.trim();
+      if (!name) return;
+      if (!members.includes(name)) {
+        members.push(name);
+        document.getElementById('header-sync-badge').textContent = `OKINAWA-8492 · ${members.length}人同步中`;
+      }
+      document.getElementById('new-member-name').value = '';
+      closeAddMemberModal();
+      renderExpenseSection();
+      showToast(`已將「${name}」加入旅程名單`);
+    }
+
+    // ==========================================
+    // 8. 初始化
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderTicketsList();
+      renderItineraryStage();
+      renderMenuSection();
+      renderLensSection();
+      renderExpenseSection();
+      switchTab('itinerary');
+    });
+  </script>
+</body>
+</html>
