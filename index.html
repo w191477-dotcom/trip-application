@@ -831,21 +831,26 @@
       pendingImportItems: []
     };
 
+    function cloneStateData(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
+        if (!raw) return cloneStateData(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
+        const base = cloneStateData(DEFAULT_STATE);
         return {
-          ...structuredClone(DEFAULT_STATE),
+          ...base,
           ...parsed,
-          days: Array.isArray(parsed.days) && parsed.days.length ? parsed.days : structuredClone(DEFAULT_STATE.days),
-          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : structuredClone(DEFAULT_STATE.expenses),
-          preChecklist: Array.isArray(parsed.preChecklist) ? parsed.preChecklist : structuredClone(DEFAULT_STATE.preChecklist),
-          postChecklist: Array.isArray(parsed.postChecklist) ? parsed.postChecklist : structuredClone(DEFAULT_STATE.postChecklist)
+          days: Array.isArray(parsed.days) && parsed.days.length ? parsed.days : base.days,
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : base.expenses,
+          preChecklist: Array.isArray(parsed.preChecklist) ? parsed.preChecklist : base.preChecklist,
+          postChecklist: Array.isArray(parsed.postChecklist) ? parsed.postChecklist : base.postChecklist
         };
       } catch {
-        return structuredClone(DEFAULT_STATE);
+        return cloneStateData(DEFAULT_STATE);
       }
     }
 
@@ -991,9 +996,7 @@
     // 文字快貼解析
     document.getElementById("fill-sample-paste-btn").addEventListener("click", () => {
       document.getElementById("quick-paste-input").value =
-        "Day 1 10:30 那霸機場取車
-Day 1 13:30 瀨長島幸福鬆餅
-Day 2 11:00 海洋博公園海豚劇場";
+        "Day 1 10:30 那霸機場取車\nDay 1 13:30 瀨長島幸福鬆餅\nDay 2 11:00 海洋博公園海豚劇場";
     });
 
     document.getElementById("apply-quick-paste-btn").addEventListener("click", () => {
@@ -1002,9 +1005,7 @@ Day 2 11:00 海洋博公園海豚劇場";
         showToast("請先輸入或貼上行程文字");
         return;
       }
-      const lines = text.split(/
-?
-/).map(l => l.trim()).filter(Boolean);
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const parsed = lines.map((line, idx) => parseLineToItem(line, idx));
       applyImportedItems(parsed, "merge");
       document.getElementById("quick-paste-input").value = "";
@@ -1016,14 +1017,14 @@ Day 2 11:00 海洋博公園海豚劇場";
       const dayMatch = line.match(/(?:day|第)\s*(\d+)\s*(?:天)?/i);
       if (dayMatch) dayNum = Math.max(1, parseInt(dayMatch[1], 10));
 
-      const timeMatch = line.match(/([01]?\d|2[0-3]):([0-5]\d)/);
+      const timeMatch = line.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
       const time = timeMatch
         ? `${String(parseInt(timeMatch[1], 10)).padStart(2, "0")}:${timeMatch[2]}`
         : "待定";
 
       const cleanedTitle = line
         .replace(/(?:day|第)\s*\d+\s*(?:天)?/gi, "")
-        .replace(/([01]?\d|2[0-3]):([0-5]\d)/g, "")
+        .replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, "")
         .replace(/^[\s\-–—:：·•]+|[\s\-–—:：·•]+$/g, "")
         .trim();
 
@@ -1134,9 +1135,7 @@ Day 2 11:00 海洋博公園海豚劇場";
           renderPreview(items);
         } else if (ext === "txt" || ext === "md") {
           const text = await file.text();
-          const lines = text.split(/
-?
-/).map(l => l.trim()).filter(Boolean);
+          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
           const items = lines.map((l, idx) => parseLineToItem(l, idx));
           if (!items.length) throw new Error("文字檔內容為空。");
           setFileStatus(`已成功解析 ${ext.toUpperCase()} 檔案（${items.length} 筆）。`, "info");
@@ -1150,9 +1149,7 @@ Day 2 11:00 海洋博公園海豚劇場";
             );
             return;
           }
-          const lines = text.split(/
-?
-/).map(l => l.trim()).filter(l => l.length > 1);
+          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 1);
           const items = lines.slice(0, 40).map((l, idx) => parseLineToItem(l, idx));
           setFileStatus(`已從 PDF 擷取文字並整理出 ${items.length} 筆預覽項目（匯入後可再微調時間與天數）。`, "info");
           renderPreview(items);
@@ -1165,9 +1162,7 @@ Day 2 11:00 海洋博公園海豚劇場";
     }
 
     function parseCsvToItems(csvText) {
-      const rows = csvText.split(/
-?
-/).map(r => r.trim()).filter(Boolean);
+      const rows = csvText.split(/\r?\n/).map(r => r.trim()).filter(Boolean);
       if (!rows.length) return [];
       const firstCells = splitCsvLine(rows[0]).map(c => c.toLowerCase());
       const hasHeader = firstCells.some(c => ["day", "time", "title", "日期", "天數", "時間", "行程"].includes(c));
@@ -1236,8 +1231,7 @@ Day 2 11:00 海洋博公園海豚劇場";
         const sortedYs = Array.from(linesMap.keys()).sort((a, b) => b - a);
         for (const y of sortedYs) {
           const lineStr = linesMap.get(y).sort((a, b) => a.x - b.x).map(o => o.str).join(" ").trim();
-          if (lineStr) fullText += lineStr + "
-";
+          if (lineStr) fullText += lineStr + "\n";
         }
       }
       return fullText;
@@ -1647,7 +1641,15 @@ Day 2 11:00 海洋博公園海豚劇場";
       });
     }
 
-    render();
+    try {
+      render();
+    } catch (err) {
+      const main = document.getElementById("main-content");
+      if (main) {
+        main.innerHTML = `<div class="notice-box warn"><strong>畫面渲染發生錯誤：</strong>${escapeHtml(err && err.message ? err.message : String(err))}</div>`;
+      }
+      console.error(err);
+    }
   </script>
 </body>
 </html>
