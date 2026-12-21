@@ -1,7 +1,7 @@
 export const FIREBASE_DB_URL = "https://travel-app-5bf9c-default-rtdb.firebaseio.com";
 const LOCAL_PREFIX = "travel_pwa_room_";
 
-function normalizeRoomCode(roomCode) {
+export function normalizeRoomCode(roomCode) {
   return String(roomCode || "")
     .trim()
     .toLowerCase()
@@ -9,27 +9,35 @@ function normalizeRoomCode(roomCode) {
 }
 
 function getLocalKey(roomCode) {
-  return `${LOCAL_PREFIX}${roomCode}`;
+  const code = normalizeRoomCode(roomCode);
+  return `${LOCAL_PREFIX}${code}`;
 }
 
 export function loadLocalTripState(roomCode) {
   const code = normalizeRoomCode(roomCode);
   if (!code) return null;
-  const raw = localStorage.getItem(getLocalKey(code));
-  return raw ? JSON.parse(raw) : null;
+  try {
+    const raw = localStorage.getItem(getLocalKey(code));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function saveLocalTripState(roomCode, state) {
   const code = normalizeRoomCode(roomCode);
   if (!code) throw new Error("請輸入有效的旅程代碼");
+
+  const safeState = state && typeof state === "object" ? state : {};
   const payload = {
     roomCode: code,
-    itinerary: state.itinerary ?? [],
-    checklist: state.checklist ?? [],
-    expenses: state.expenses ?? [],
+    itinerary: Array.isArray(safeState.itinerary) ? safeState.itinerary : [],
+    checklist: Array.isArray(safeState.checklist) ? safeState.checklist : [],
+    expenses: Array.isArray(safeState.expenses) ? safeState.expenses : [],
     updatedAt: Date.now(),
-    updatedBy: state.updatedBy || "member"
+    updatedBy: safeState.updatedBy || "member"
   };
+
   localStorage.setItem(getLocalKey(code), JSON.stringify(payload));
   return payload;
 }
@@ -59,7 +67,11 @@ export async function pushTripToCloud(roomCode, state, { force = false } = {}) {
 
   if (!force) {
     const cloudData = await pullTripFromCloud(code).catch(() => null);
-    if (cloudData && typeof cloudData.updatedAt === "number" && cloudData.updatedAt > localPayload.updatedAt) {
+    if (
+      cloudData &&
+      typeof cloudData.updatedAt === "number" &&
+      cloudData.updatedAt > localPayload.updatedAt
+    ) {
       const conflictError = new Error("雲端已有較新資料，請先同步最新或選擇強制覆蓋");
       conflictError.code = "CLOUD_NEWER";
       conflictError.cloudData = cloudData;
@@ -77,7 +89,6 @@ export async function pushTripToCloud(roomCode, state, { force = false } = {}) {
   return res.json();
 }
 
-// 離線備份：匯出全站 JSON 檔
 export function exportTripJson(roomCode, state) {
   const code = normalizeRoomCode(roomCode) || "trip";
   const payload = saveLocalTripState(code, state);
@@ -91,7 +102,6 @@ export function exportTripJson(roomCode, state) {
   URL.revokeObjectURL(url);
 }
 
-// 離線還原：從 <input type="file"> 匯入 JSON 檔
 export function importTripJsonFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
