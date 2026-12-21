@@ -192,3 +192,898 @@
       border-radius: var(--radius);
       padding: 14px;
       box-shadow: var(--shadow);
+    }
+
+    .anchor-card { background: #fff7ed; border-color: #fed7aa; }
+
+    .anchor-badge {
+      display: inline-block;
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .item-card.done { opacity: 0.6; }
+    .item-card.done .item-title { text-decoration: line-through; }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .time-pill {
+      background: #e2e8f0;
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    .tag-pill {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    .item-title { font-size: 15px; font-weight: 700; }
+    .item-note { font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+    .transit-box {
+      background: var(--surface-2);
+      border-left: 3px solid var(--primary);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .action-btn {
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .action-btn.primary {
+      background: var(--primary);
+      color: var(--primary-ink);
+      border-color: var(--primary);
+    }
+
+    .action-btn.accent {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface-2);
+      cursor: pointer;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .filter-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .filter-chip {
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .menu-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px;
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .menu-item.flagged {
+      border-color: #fca5a5;
+      background: #fef2f2;
+    }
+
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 25;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 4px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .nav-btn.active { color: var(--primary); font-weight: 700; }
+    .nav-icon { font-size: 17px; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 22px 22px 0 0;
+      padding: 18px 16px 28px;
+      box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.22);
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 14px;
+      background: var(--surface-2);
+      padding: 18px 14px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .preview-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .preview-row {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 10px;
+      background: var(--surface-2);
+      font-size: 12px;
+    }
+
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 13px;
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      max-width: 90%;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="top-row">
+        <div class="brand-badge">沖繩</div>
+        <div class="trip-meta">
+          <div class="trip-title" id="trip-title-display">2026 沖繩自駕小旅行</div>
+          <div class="room-sub" id="room-badge-btn" title="點擊切換房間、雲端同步或匯出匯入 JSON">
+            <span class="dot-live"></span>
+            <span id="room-code-text">okinawa-6p · 本機快取</span>
+          </div>
+        </div>
+        <button class="pill-btn primary" id="cloud-push-btn">上傳</button>
+        <button class="pill-btn" id="cloud-pull-btn">拉取</button>
+        <button class="pill-btn" id="open-tickets-btn">票券 3</button>
+        <button class="pill-btn soft" id="open-fx-btn">日圓⇄新台幣</button>
+      </div>
+      <div class="status-strip">
+        <span id="offline-status">PWA 本機快取已就緒 · 支援離線瀏覽</span>
+        <span id="sync-status-text">已存本機</span>
+      </div>
+    </header>
+
+    <main class="content" id="main-content"></main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="itinerary">
+        <span class="nav-icon">🗓️</span>
+        <span>行程</span>
+      </button>
+      <button class="nav-btn" data-tab="menu">
+        <span class="nav-icon">📖</span>
+        <span>掃菜單</span>
+      </button>
+      <button class="nav-btn" data-tab="lens">
+        <span class="nav-icon">📷</span>
+        <span>識景</span>
+      </button>
+      <button class="nav-btn" data-tab="split">
+        <span class="nav-icon">💴</span>
+        <span>記帳分帳</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 行程匯入 Modal -->
+  <div class="modal-backdrop" id="import-modal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#c2410c;">AI 智慧解析與檔案匯入</div>
+          <h3 style="margin:2px 0 0;font-size:18px;">加入行程與自動設定提醒</h3>
+        </div>
+        <button class="close-btn" data-close="import-modal">✕</button>
+      </div>
+
+      <div class="seg-tabs">
+        <button class="seg-btn active" id="tab-paste-btn">✍️ 文字快貼</button>
+        <button class="seg-btn" id="tab-file-btn">📂 匯入 JSON 檔</button>
+      </div>
+
+      <div id="panel-paste">
+        <textarea id="quick-paste-input" rows="5" placeholder="例如：&#10;Day 1 10:30 那霸機場取車&#10;Day 1 18:30 琉球の牛 恩納別館 燒肉訂位"></textarea>
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="action-btn primary" id="apply-quick-paste-btn">解析並加入行程</button>
+          <button class="action-btn" id="fill-sample-paste-btn">填入範例文字</button>
+        </div>
+      </div>
+
+      <div id="panel-file" style="display:none;">
+        <div class="dropzone" id="file-dropzone">
+          <div style="font-size:28px;margin-bottom:6px;">📄</div>
+          <div style="font-size:14px;font-weight:700;">選擇 JSON 備份檔還原</div>
+          <div style="margin-top:10px;">
+            <input type="file" id="itinerary-file-input" accept=".json,application/json" />
+          </div>
+        </div>
+        <div id="file-parse-status" class="item-note" style="margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輔助 Modal -->
+  <div class="modal-backdrop" id="info-modal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="info-modal-title" style="margin:0;font-size:17px;">資訊</h3>
+        <button class="close-btn" data-close="info-modal">✕</button>
+      </div>
+      <div id="info-modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast-box"></div>
+
+  <script>
+    const STORAGE_KEY = "tripmate_ai_state_v2";
+
+    const DEFAULT_STATE = {
+      tripTitle: "2026 沖繩自駕小旅行",
+      roomCode: "okinawa-6p",
+      members: ["我", "旅伴"],
+      activeTab: "itinerary",
+      activeDayIndex: 1,
+      preChecklist: [
+        { id: "p1", text: "台灣駕照正本＋日文譯本＋護照", done: true },
+        { id: "p2", text: "網卡設定與離線地圖下載", done: true },
+        { id: "p3", text: "租車預約單、VJW 登錄截圖與飯店憑證", done: false }
+      ],
+      postChecklist: [
+        { id: "r1", text: "油箱加滿並確認車內私人物品／ETC卡", done: false },
+        { id: "r2", text: "還車驗車拍照存檔並領取收據", done: false }
+      ],
+      days: [
+        {
+          id: "day-1",
+          label: "第一天",
+          date: "10/15 (四)",
+          theme: "那霸抵達 → 美國村海景燒肉",
+          anchor: { title: "18:30 琉球の牛 恩納別館", tip: "最晚 17:55 出發" },
+          items: [
+            { id: "i1", time: "12:15", title: "泊港魚市場海鮮午餐", tag: "在地美食", note: "現切生魚片、海鮮丼", done: false, transit: null }
+          ]
+        },
+        {
+          id: "day-2",
+          label: "第二天",
+          date: "10/16 (五)",
+          theme: "古宇利島兜風",
+          anchor: null,
+          items: []
+        },
+        {
+          id: "day-3",
+          label: "第三天",
+          date: "10/17 (六)",
+          theme: "國際通採買與返程",
+          anchor: null,
+          items: []
+        }
+      ],
+      tickets: [
+        { name: "星宇航空 JX870 / JX871", detail: "桃園 ⇄ 那霸 · 電子機票已存檔" },
+        { name: "OTS 租車 3 天預約", detail: "那霸機場接駁" },
+        { name: "美麗海水族館門票", detail: "電子憑證 QR Code" }
+      ],
+      fxRate: 0.215,
+      dietFilters: ["不吃牛", "不吃豬", "全素", "不含酒"],
+      activeDiet: [],
+      menuItems: [
+        { jp: "石垣牛ステーキ定食", zh: "石垣牛牛排定食", price: "¥3,200", tags: ["牛肉"], desc: "鐵板現煎石垣牛排" },
+        { jp: "アグー豚のしゃぶしゃぶ", zh: "阿古豬涮涮鍋", price: "¥2,800", tags: ["豬肉"], desc: "沖繩原生阿古豬肉片" },
+        { jp: "オリオン生ビール", zh: "Orion 生啤酒", price: "¥650", tags: ["酒精"], desc: "沖繩在地生啤酒" }
+      ],
+      lensHistory: [
+        { title: "萬座毛 象鼻岩斷崖", summary: "隆起珊瑚礁形成的海蝕斷崖，注意防曬與護欄。" }
+      ],
+      expenses: [
+        { id: "e1", title: "泊港魚市場海鮮丼", jpy: 4400, payer: "我", splitWith: ["我", "旅伴"] }
+      ],
+      updatedAt: Date.now(),
+      updatedBy: "我"
+    };
+
+    function cloneState(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return cloneState(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...cloneState(DEFAULT_STATE),
+          ...parsed,
+          days: Array.isArray(parsed.days) && parsed.days.length ? parsed.days : cloneState(DEFAULT_STATE.days),
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+        };
+      } catch {
+        return cloneState(DEFAULT_STATE);
+      }
+    }
+
+    let state = loadState();
+
+    function saveState(note = "已存本機") {
+      state.updatedAt = Date.now();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const el = document.getElementById("sync-status-text");
+        if (el) el.textContent = note;
+      } catch {
+        showToast("本機儲存空間已滿");
+      }
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById("toast-box");
+      box.textContent = msg;
+      box.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => box.classList.remove("show"), 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getSyncPayload() {
+      const checklist = [
+        ...(state.preChecklist || []).map(x => ({ ...x, group: "pre" })),
+        ...(state.postChecklist || []).map(x => ({ ...x, group: "post" }))
+      ];
+      return {
+        roomCode: state.roomCode,
+        tripTitle: state.tripTitle,
+        days: state.days,
+        itinerary: state.days,
+        checklist,
+        expenses: state.expenses,
+        updatedAt: state.updatedAt || Date.now(),
+        updatedBy: state.updatedBy || "我"
+      };
+    }
+
+    function applyImportedPayload(payload) {
+      if (!payload || typeof payload !== "object") return;
+      if (payload.tripTitle) state.tripTitle = payload.tripTitle;
+      if (Array.isArray(payload.days) && payload.days.length) state.days = payload.days;
+      else if (Array.isArray(payload.itinerary) && payload.itinerary.length) state.days = payload.itinerary;
+      if (Array.isArray(payload.expenses)) state.expenses = payload.expenses;
+      if (Array.isArray(payload.checklist)) {
+        const pre = payload.checklist.filter(x => x.group !== "post");
+        const post = payload.checklist.filter(x => x.group === "post");
+        if (pre.length) state.preChecklist = pre;
+        if (post.length) state.postChecklist = post;
+      }
+      state.updatedAt = payload.updatedAt || Date.now();
+      saveState("已套用資料");
+      render();
+    }
+
+    // 導覽
+    document.querySelectorAll("nav.bottom-nav .nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        document.querySelectorAll("nav.bottom-nav .nav-btn").forEach(b => b.classList.toggle("active", b === btn));
+        saveState();
+        render();
+      });
+    });
+
+    // Modal 關閉
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.getElementById(btn.getAttribute("data-close")).classList.remove("open");
+      });
+    });
+
+    // 房間設定與 JSON 備份
+    document.getElementById("room-badge-btn").addEventListener("click", () => {
+      document.getElementById("info-modal-title").textContent = "房間同步碼與離線備份";
+      document.getElementById("info-modal-body").innerHTML = `
+        <label style="font-size:12px;font-weight:700;">旅程標題</label>
+        <input type="text" id="edit-trip-title" value="${escapeHtml(state.tripTitle)}" style="margin:4px 0 10px;" />
+        <label style="font-size:12px;font-weight:700;">房間代碼（6 人共用同一個）</label>
+        <input type="text" id="edit-room-code" value="${escapeHtml(state.roomCode)}" style="margin:4px 0 12px;" />
+        <div class="btn-row">
+          <button type="button" class="action-btn primary" id="save-room-btn">儲存設定</button>
+          <button type="button" class="action-btn accent" id="export-json-btn">匯出 JSON</button>
+          <button type="button" class="action-btn" id="open-import-json-btn">匯入 JSON</button>
+        </div>
+      `;
+      document.getElementById("info-modal").classList.add("open");
+      document.getElementById("save-room-btn").onclick = () => {
+        state.tripTitle = document.getElementById("edit-trip-title").value.trim() || state.tripTitle;
+        state.roomCode = document.getElementById("edit-room-code").value.trim() || state.roomCode;
+        saveState("房間設定已更新");
+        document.getElementById("info-modal").classList.remove("open");
+        render();
+      };
+      document.getElementById("export-json-btn").onclick = () => {
+        if (!window.firebaseSync) return showToast("同步模組尚未載入");
+        window.firebaseSync.exportTripJson(state.roomCode, getSyncPayload());
+        showToast("已匯出 JSON 備份");
+      };
+      document.getElementById("open-import-json-btn").onclick = () => {
+        document.getElementById("info-modal").classList.remove("open");
+        document.getElementById("tab-file-btn").click();
+        document.getElementById("import-modal").classList.add("open");
+      };
+    });
+
+    // 上傳 / 拉取 Firebase
+    document.getElementById("cloud-push-btn").addEventListener("click", async () => {
+      if (!window.firebaseSync) return showToast("同步模組尚未載入");
+      try {
+        await window.firebaseSync.pushTripToCloud(state.roomCode, getSyncPayload());
+        saveState("已上傳 Firebase");
+        showToast("已同步到 Firebase");
+      } catch (err) {
+        if (err.code === "CLOUD_NEWER" && confirm("雲端有較新資料，要改為下載雲端資料嗎？")) {
+          applyImportedPayload(err.cloudData);
+          showToast("已改用雲端較新資料");
+        } else {
+          showToast(err.message || "上傳失敗");
+        }
+      }
+    });
+
+    document.getElementById("cloud-pull-btn").addEventListener("click", async () => {
+      if (!window.firebaseSync) return showToast("同步模組尚未載入");
+      try {
+        const cloud = await window.firebaseSync.pullTripFromCloud(state.roomCode);
+        if (!cloud) return showToast("這個房間目前沒有雲端資料");
+        applyImportedPayload(cloud);
+        showToast("已拉取雲端最新資料");
+      } catch (err) {
+        showToast(err.message || "拉取失敗");
+      }
+    });
+
+    // 票券與匯率
+    document.getElementById("open-tickets-btn").addEventListener("click", () => {
+      document.getElementById("info-modal-title").textContent = "重要票券夾";
+      document.getElementById("info-modal-body").innerHTML = state.tickets.map(t => `
+        <div class="menu-item" style="margin-bottom:8px;">
+          <div style="font-weight:700;">${escapeHtml(t.name)}</div>
+          <div class="item-note">${escapeHtml(t.detail)}</div>
+        </div>
+      `).join("");
+      document.getElementById("info-modal").classList.add("open");
+    });
+
+    document.getElementById("open-fx-btn").addEventListener("click", () => {
+      document.getElementById("info-modal-title").textContent = "日圓 ⇄ 新台幣";
+      document.getElementById("info-modal-body").innerHTML = `
+        <label style="font-size:12px;font-weight:700;">匯率</label>
+        <input type="number" step="0.001" id="fx-rate" value="${state.fxRate}" style="margin:4px 0 8px;" />
+        <label style="font-size:12px;font-weight:700;">日圓（¥）</label>
+        <input type="number" id="fx-jpy" value="3000" style="margin:4px 0 12px;" />
+        <div class="card" style="text-align:center;font-size:22px;font-weight:800;" id="fx-out">
+          NT$ ${Math.round(3000 * state.fxRate).toLocaleString()}
+        </div>
+      `;
+      document.getElementById("info-modal").classList.add("open");
+      const updateFx = () => {
+        state.fxRate = parseFloat(document.getElementById("fx-rate").value) || 0.215;
+        const jpy = parseFloat(document.getElementById("fx-jpy").value) || 0;
+        saveState();
+        document.getElementById("fx-out").textContent = `NT$ ${Math.round(jpy * state.fxRate).toLocaleString()}`;
+      };
+      document.getElementById("fx-rate").oninput = updateFx;
+      document.getElementById("fx-jpy").oninput = updateFx;
+    });
+
+    // 匯入 Modal 切換與 JSON 匯入
+    document.getElementById("tab-paste-btn").addEventListener("click", () => {
+      document.getElementById("tab-paste-btn").classList.add("active");
+      document.getElementById("tab-file-btn").classList.remove("active");
+      document.getElementById("panel-paste").style.display = "block";
+      document.getElementById("panel-file").style.display = "none";
+    });
+
+    document.getElementById("tab-file-btn").addEventListener("click", () => {
+      document.getElementById("tab-file-btn").classList.add("active");
+      document.getElementById("tab-paste-btn").classList.remove("active");
+      document.getElementById("panel-file").style.display = "block";
+      document.getElementById("panel-paste").style.display = "none";
+    });
+
+    document.getElementById("fill-sample-paste-btn").addEventListener("click", () => {
+      document.getElementById("quick-paste-input").value = "Day 1 14:00 美國村逛街\nDay 2 10:00 美麗海水族館";
+    });
+
+    document.getElementById("apply-quick-paste-btn").addEventListener("click", () => {
+      const lines = document.getElementById("quick-paste-input").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return showToast("請先輸入行程文字");
+      lines.forEach((line, i) => {
+        const m = line.match(/(?:day|第)\s*(\d+)/i);
+        const dayIdx = m ? Math.min(state.days.length - 1, Math.max(0, parseInt(m[1], 10) - 1)) : 0;
+        const tm = line.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+        const time = tm ? `${tm[1].padStart(2, "0")}:${tm[2]}` : "待定";
+        const title = line.replace(/(?:day|第)\s*\d+\s*天?/gi, "").replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, "").trim() || `行程 ${i + 1}`;
+        state.days[dayIdx].items.push({ id: `imp-${Date.now()}-${i}`, time, title, tag: "匯入", note: "", done: false, transit: null });
+      });
+      saveState("已加入行程");
+      document.getElementById("quick-paste-input").value = "";
+      document.getElementById("import-modal").classList.remove("open");
+      render();
+      showToast("已加入行程（記得按上傳同步）");
+    });
+
+    document.getElementById("itinerary-file-input").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !window.firebaseSync) return;
+      try {
+        const parsed = await window.firebaseSync.importTripJsonFile(file);
+        applyImportedPayload(parsed);
+        document.getElementById("import-modal").classList.remove("open");
+        showToast("已匯入 JSON 備份");
+      } catch (err) {
+        document.getElementById("file-parse-status").textContent = err.message;
+      }
+    });
+
+    // 渲染
+    function render() {
+      document.getElementById("trip-title-display").textContent = state.tripTitle;
+      document.getElementById("room-code-text").textContent = `${state.roomCode} · 6人協作`;
+      document.querySelectorAll("nav.bottom-nav .nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === state.activeTab));
+
+      const main = document.getElementById("main-content");
+      if (state.activeTab === "itinerary") renderItinerary(main);
+      else if (state.activeTab === "menu") renderMenu(main);
+      else if (state.activeTab === "lens") renderLens(main);
+      else renderSplit(main);
+    }
+
+    function renderItinerary(main) {
+      const chips = [
+        `<button class="day-chip ${state.activeDayIndex === 0 ? "active" : ""}" data-day="0"><span class="d-label">行前清單</span><span class="d-sub">準備/退房</span></button>`,
+        ...state.days.map((d, idx) => `
+          <button class="day-chip ${state.activeDayIndex === idx + 1 ? "active" : ""}" data-day="${idx + 1}">
+            <span class="d-label">${escapeHtml(d.label)}</span>
+            <span class="d-sub">${escapeHtml(d.date)}</span>
+          </button>
+        `)
+      ].join("");
+
+      let bodyHtml = "";
+      if (state.activeDayIndex === 0) {
+        bodyHtml = `
+          <div class="card">
+            <h3 style="margin:0 0 8px;">行前準備</h3>
+            ${state.preChecklist.map((c, i) => `
+              <label class="check-row" style="margin-bottom:6px;">
+                <input type="checkbox" data-pre="${i}" ${c.done ? "checked" : ""} />
+                <span>${escapeHtml(c.text)}</span>
+              </label>
+            `).join("")}
+          </div>
+        `;
+      } else {
+        const day = state.days[state.activeDayIndex - 1] || state.days[0];
+        bodyHtml = `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-size:16px;font-weight:700;">${escapeHtml(day.theme)}</div>
+                <div class="item-note">${escapeHtml(day.label)} · ${escapeHtml(day.date)}</div>
+              </div>
+              <button class="action-btn primary" id="open-import-btn">＋ 匯入</button>
+            </div>
+          </div>
+          ${day.anchor ? `
+            <div class="card anchor-card">
+              <span class="anchor-badge">重點提醒</span>
+              <div style="font-weight:700;">${escapeHtml(day.anchor.title)}</div>
+              <div class="item-note">${escapeHtml(day.anchor.tip)}</div>
+            </div>
+          ` : ""}
+          ${(day.items || []).map((it, idx) => `
+            <div class="item-card ${it.done ? "done" : ""}">
+              <div class="item-top">
+                <span class="time-pill">${escapeHtml(it.time)}</span>
+                <span class="tag-pill">${escapeHtml(it.tag || "行程")}</span>
+              </div>
+              <div class="item-title">${escapeHtml(it.title)}</div>
+              ${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ""}
+              <button class="action-btn" data-toggle-done="${idx}">${it.done ? "標記未完成" : "標記完成"}</button>
+            </div>
+          `).join("")}
+        `;
+      }
+
+      main.innerHTML = `<div class="day-strip">${chips}</div>${bodyHtml}`;
+
+      main.querySelectorAll(".day-chip").forEach(btn => {
+        btn.onclick = () => {
+          state.activeDayIndex = parseInt(btn.dataset.day, 10);
+          saveState();
+          render();
+        };
+      });
+      const openImport = document.getElementById("open-import-btn");
+      if (openImport) openImport.onclick = () => document.getElementById("import-modal").classList.add("open");
+
+      main.querySelectorAll("[data-pre]").forEach(cb => {
+        cb.onchange = () => {
+          state.preChecklist[parseInt(cb.dataset.pre, 10)].done = cb.checked;
+          saveState("已更新清單");
+        };
+      });
+      main.querySelectorAll("[data-toggle-done]").forEach(btn => {
+        btn.onclick = () => {
+          const day = state.days[state.activeDayIndex - 1];
+          const item = day.items[parseInt(btn.dataset.toggleDone, 10)];
+          item.done = !item.done;
+          saveState("已更新行程");
+          render();
+        };
+      });
+    }
+
+    function renderMenu(main) {
+      main.innerHTML = state.menuItems.map(m => `
+        <div class="card">
+          <div style="font-weight:700;">${escapeHtml(m.zh)} <span class="item-note">(${escapeHtml(m.price)})</span></div>
+          <div class="item-note">${escapeHtml(m.jp)} · ${escapeHtml(m.desc)}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderLens(main) {
+      main.innerHTML = state.lensHistory.map(h => `
+        <div class="card">
+          <div style="font-weight:700;">${escapeHtml(h.title)}</div>
+          <div class="item-note" style="margin-top:4px;">${escapeHtml(h.summary)}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderSplit(main) {
+      const totalJpy = state.expenses.reduce((sum, e) => sum + (Number(e.jpy) || 0), 0);
+      main.innerHTML = `
+        <div class="card">
+          <div style="font-size:15px;font-weight:700;margin-bottom:8px;">新增記帳（先存本機，再按上方「上傳」）</div>
+          <input type="text" id="exp-title" placeholder="項目名稱（例如：晚餐燒肉）" style="margin-bottom:8px;" />
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <input type="number" id="exp-jpy" placeholder="日圓金額" />
+            <select id="exp-payer">
+              ${state.members.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)} 付</option>`).join("")}
+            </select>
+          </div>
+          <button type="button" class="action-btn primary" id="add-exp-btn">加入記帳</button>
+        </div>
+        <div class="card">
+          <div style="font-weight:700;margin-bottom:8px;">總計 ¥${totalJpy.toLocaleString()}（約 NT$ ${Math.round(totalJpy * state.fxRate).toLocaleString()}）</div>
+          ${state.expenses.map(e => `
+            <div class="menu-item" style="margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;">
+                <strong>${escapeHtml(e.title)}</strong>
+                <span>¥${Number(e.jpy || 0).toLocaleString()}</span>
+              </div>
+              <div class="item-note">付款人：${escapeHtml(e.payer)}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      document.getElementById("add-exp-btn").onclick = () => {
+        const title = document.getElementById("exp-title").value.trim();
+        const jpy = parseFloat(document.getElementById("exp-jpy").value);
+        const payer = document.getElementById("exp-payer").value;
+        if (!title || !Number.isFinite(jpy) || jpy <= 0) return showToast("請輸入有效項目與金額");
+        state.expenses.unshift({ id: `e-${Date.now()}`, title, jpy, payer, splitWith: [...state.members] });
+        saveState("已存本機（未上傳）");
+        render();
+        showToast("已加入本機記帳");
+      };
+    }
+
+    render();
+  </script>
+
+  <script type="module">
+    import {
+      loadLocalTripState,
+      saveLocalTripState,
+      pushTripToCloud,
+      pullTripFromCloud,
+      exportTripJson,
+      importTripJsonFile
+    } from "./firebase-sync.js";
+
+    window.firebaseSync = {
+      loadLocalTripState,
+      saveLocalTripState,
+      pushTripToCloud,
+      pullTripFromCloud,
+      exportTripJson,
+      importTripJsonFile
+    };
+  </script>
+</body>
+</html>
