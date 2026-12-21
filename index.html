@@ -2064,5 +2064,29 @@
       console.error(err);
     }
   </script>
+  <!-- 你原本的行程、清單、記帳 HTML 與原本的 <script> ... </script> -->
+
+  <script type="module">
+    import {
+      loadLocalTripState,
+      saveLocalTripState,
+      pushTripToCloud,
+      pullTripFromCloud,
+      exportTripJson,
+      importTripJsonFile
+    } from "./firebase-sync.js";
+
+    // 先做最安全、不會動到原本畫面的測試接線
+    window.firebaseSync = {
+      loadLocalTripState,
+      saveLocalTripState,
+      pushTripToCloud,
+      pullTripFromCloud,
+      exportTripJson,
+      importTripJsonFile
+    };
+  </script>
+</body>
+</html>
 </body>
 </html>
