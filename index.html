@@ -248,19 +248,6 @@
     .item-title { font-size: 15px; font-weight: 700; }
     .item-note { font-size: 13px; color: var(--muted); line-height: 1.45; }
 
-    .transit-box {
-      background: var(--surface-2);
-      border-left: 3px solid var(--primary);
-      padding: 8px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      color: #334155;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
     .action-btn {
@@ -286,6 +273,12 @@
       border-color: var(--accent);
     }
 
+    .action-btn.danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
     .check-row {
       display: flex;
       align-items: center;
@@ -304,25 +297,6 @@
       cursor: pointer;
     }
 
-    .filter-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    .filter-chip {
-      border: 1px solid var(--line);
-      background: var(--surface-2);
-      color: var(--ink);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .filter-chip.active {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-    }
-
     .menu-item {
       border: 1px solid var(--line);
       border-radius: 12px;
@@ -331,11 +305,6 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
-    }
-
-    .menu-item.flagged {
-      border-color: #fca5a5;
-      background: #fef2f2;
     }
 
     nav.bottom-nav {
@@ -446,23 +415,6 @@
       cursor: pointer;
     }
 
-    .preview-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 10px;
-      max-height: 220px;
-      overflow-y: auto;
-    }
-
-    .preview-row {
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 9px 10px;
-      background: var(--surface-2);
-      font-size: 12px;
-    }
-
     textarea, input[type="text"], input[type="number"], select {
       width: 100%;
       border: 1px solid var(--line);
@@ -505,7 +457,7 @@
           <div class="trip-title" id="trip-title-display">2026 沖繩自駕小旅行</div>
           <div class="room-sub" id="room-badge-btn" title="點擊切換房間、雲端同步或匯出匯入 JSON">
             <span class="dot-live"></span>
-            <span id="room-code-text">okinawa-6p · 本機快取</span>
+            <span id="room-code-text">okinawa-6p · 6人協作</span>
           </div>
         </div>
         <button class="pill-btn primary" id="cloud-push-btn">上傳</button>
@@ -766,7 +718,7 @@
       document.getElementById("info-modal-body").innerHTML = `
         <label style="font-size:12px;font-weight:700;">旅程標題</label>
         <input type="text" id="edit-trip-title" value="${escapeHtml(state.tripTitle)}" style="margin:4px 0 10px;" />
-        <label style="font-size:12px;font-weight:700;">房間代碼（6 人共用同一個）</label>
+        <label style="font-size:12px;font-weight:700;">房間代碼（6 人共用同一個，建議純英數與 -）</label>
         <input type="text" id="edit-room-code" value="${escapeHtml(state.roomCode)}" style="margin:4px 0 12px;" />
         <div class="btn-row">
           <button type="button" class="action-btn primary" id="save-room-btn">儲存設定</button>
@@ -815,7 +767,7 @@
       if (!window.firebaseSync) return showToast("同步模組尚未載入");
       try {
         const cloud = await window.firebaseSync.pullTripFromCloud(state.roomCode);
-        if (!cloud) return showToast("這個房間目前沒有雲端資料");
+        if (!cloud) return showToast("這間房間目前沒有雲端資料");
         applyImportedPayload(cloud);
         showToast("已拉取雲端最新資料");
       } catch (err) {
@@ -887,7 +839,7 @@
         const title = line.replace(/(?:day|第)\s*\d+\s*天?/gi, "").replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, "").trim() || `行程 ${i + 1}`;
         state.days[dayIdx].items.push({ id: `imp-${Date.now()}-${i}`, time, title, tag: "匯入", note: "", done: false, transit: null });
       });
-      saveState("已加入行程");
+      saveState("已加入行程（未上傳）");
       document.getElementById("quick-paste-input").value = "";
       document.getElementById("import-modal").classList.remove("open");
       render();
@@ -945,7 +897,9 @@
           </div>
         `;
       } else {
-        const day = state.days[state.activeDayIndex - 1] || state.days[0];
+        const dayIdx = state.activeDayIndex - 1;
+        const day = state.days[dayIdx] || state.days[0];
+        const items = Array.isArray(day.items) ? day.items : [];
         bodyHtml = `
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -963,7 +917,7 @@
               <div class="item-note">${escapeHtml(day.anchor.tip)}</div>
             </div>
           ` : ""}
-          ${(day.items || []).map((it, idx) => `
+          ${items.length ? items.map((it, idx) => `
             <div class="item-card ${it.done ? "done" : ""}">
               <div class="item-top">
                 <span class="time-pill">${escapeHtml(it.time)}</span>
@@ -971,9 +925,12 @@
               </div>
               <div class="item-title">${escapeHtml(it.title)}</div>
               ${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ""}
-              <button class="action-btn" data-toggle-done="${idx}">${it.done ? "標記未完成" : "標記完成"}</button>
+              <div class="btn-row">
+                <button type="button" class="action-btn" data-toggle-done="${idx}">${it.done ? "標記未完成" : "標記完成"}</button>
+                <button type="button" class="action-btn danger" data-del-item="${idx}">刪除</button>
+              </div>
             </div>
-          `).join("")}
+          `).join("") : `<div class="card item-note">這天目前沒有行程，可按上方「＋ 匯入」新增。</div>`}
         `;
       }
 
@@ -992,16 +949,33 @@
       main.querySelectorAll("[data-pre]").forEach(cb => {
         cb.onchange = () => {
           state.preChecklist[parseInt(cb.dataset.pre, 10)].done = cb.checked;
-          saveState("已更新清單");
+          saveState("已更新清單（未上傳）");
         };
       });
+
       main.querySelectorAll("[data-toggle-done]").forEach(btn => {
         btn.onclick = () => {
           const day = state.days[state.activeDayIndex - 1];
           const item = day.items[parseInt(btn.dataset.toggleDone, 10)];
+          if (!item) return;
           item.done = !item.done;
-          saveState("已更新行程");
+          saveState("已更新行程（未上傳）");
           render();
+        };
+      });
+
+      main.querySelectorAll("[data-del-item]").forEach(btn => {
+        btn.onclick = () => {
+          const day = state.days[state.activeDayIndex - 1];
+          if (!day || !Array.isArray(day.items)) return;
+          const idx = parseInt(btn.dataset.delItem, 10);
+          const target = day.items[idx];
+          if (!target) return;
+          if (!confirm(`確定要刪除行程「${target.title}」嗎？`)) return;
+          day.items.splice(idx, 1);
+          saveState("已刪除本機行程（未上傳）");
+          render();
+          showToast("已刪除行程，記得按上方「上傳」同步");
         };
       });
     }
@@ -1040,17 +1014,20 @@
         </div>
         <div class="card">
           <div style="font-weight:700;margin-bottom:8px;">總計 ¥${totalJpy.toLocaleString()}（約 NT$ ${Math.round(totalJpy * state.fxRate).toLocaleString()}）</div>
-          ${state.expenses.map(e => `
+          ${state.expenses.length ? state.expenses.map((e, idx) => `
             <div class="menu-item" style="margin-bottom:6px;">
-              <div style="display:flex;justify-content:space-between;">
-                <strong>${escapeHtml(e.title)}</strong>
-                <span>¥${Number(e.jpy || 0).toLocaleString()}</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div>
+                  <strong>${escapeHtml(e.title)}</strong>
+                  <div class="item-note">付款人：${escapeHtml(e.payer)} · ¥${Number(e.jpy || 0).toLocaleString()}</div>
+                </div>
+                <button type="button" class="action-btn danger" data-del-exp="${idx}">刪除</button>
               </div>
-              <div class="item-note">付款人：${escapeHtml(e.payer)}</div>
             </div>
-          `).join("")}
+          `).join("") : `<div class="item-note">目前沒有記帳紀錄</div>`}
         </div>
       `;
+
       document.getElementById("add-exp-btn").onclick = () => {
         const title = document.getElementById("exp-title").value.trim();
         const jpy = parseFloat(document.getElementById("exp-jpy").value);
@@ -1061,6 +1038,19 @@
         render();
         showToast("已加入本機記帳");
       };
+
+      main.querySelectorAll("[data-del-exp]").forEach(btn => {
+        btn.onclick = () => {
+          const idx = parseInt(btn.dataset.delExp, 10);
+          const target = state.expenses[idx];
+          if (!target) return;
+          if (!confirm(`確定要刪除記帳「${target.title}」嗎？`)) return;
+          state.expenses.splice(idx, 1);
+          saveState("已刪除本機記帳（未上傳）");
+          render();
+          showToast("已刪除記帳，記得按上方「上傳」同步");
+        };
+      });
     }
 
     render();
