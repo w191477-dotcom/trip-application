@@ -1,15 +1,16 @@
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore,
-  doc,
-  getDoc,
-  setDoc
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  getDatabase,
+  ref,
+  get,
+  set
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-// 請務必換成你 Firebase 專案原本的真實設定
+// 請換成你 Firebase 專案原本的完整設定（包含 databaseURL）
 const firebaseConfig = {
   apiKey: "YOUR_FIREBASE_API_KEY",
   authDomain: "travel-app-5bf9c.firebaseapp.com",
+  databaseURL: "https://travel-app-5bf9c-default-rtdb.firebaseio.com",
   projectId: "travel-app-5bf9c",
   storageBucket: "travel-app-5bf9c.appspot.com",
   messagingSenderId: "YOUR_SENDER_ID",
@@ -17,17 +18,17 @@ const firebaseConfig = {
 };
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const db = getFirestore(app);
+const db = getDatabase(app);
 
-const LOCAL_PREFIX = "tripmate_firebase_cache_";
+const LOCAL_PREFIX = "tripmate_rtdb_cache_";
 
 function normalizeRoomCode(roomCode) {
-  const clean = String(roomCode || "okinawa-6p").trim();
+  const clean = String(roomCode || "okinawa-6p").trim().replace(/[.#$[\]]/g, "_");
   return clean || "okinawa-6p";
 }
 
-function getTripDocRef(roomCode) {
-  return doc(db, "trips", normalizeRoomCode(roomCode));
+function getTripRef(roomCode) {
+  return ref(db, `trips/${normalizeRoomCode(roomCode)}`);
 }
 
 function sanitizePayload(roomCode, payload = {}) {
@@ -74,25 +75,28 @@ export function saveLocalTripState(roomCode, payload) {
 
 export async function pullTripFromCloud(roomCode) {
   const code = normalizeRoomCode(roomCode);
-  const snap = await getDoc(getTripDocRef(code));
+  const snap = await get(getTripRef(code));
   if (!snap.exists()) return null;
 
-  const data = sanitizePayload(code, snap.data());
+  const data = sanitizePayload(code, snap.val() || {});
   saveLocalTripState(code, data);
   return data;
 }
 
 export async function pushTripToCloud(roomCode, payload, options = {}) {
   const code = normalizeRoomCode(roomCode);
-  const docRef = getTripDocRef(code);
+  const tripRef = getTripRef(code);
   const incoming = sanitizePayload(code, payload);
 
   if (!options.force) {
-    const snap = await getDoc(docRef);
+    const snap = await get(tripRef);
     if (snap.exists()) {
-      const cloudData = sanitizePayload(code, snap.data());
+      const cloudData = sanitizePayload(code, snap.val() || {});
       const localBaseUpdatedAt = Number(options.baseUpdatedAt ?? incoming.updatedAt ?? 0);
-      if (Number(cloudData.updatedAt || 0) > localBaseUpdatedAt + 1000 && cloudData.updatedBy !== incoming.updatedBy) {
+      if (
+        Number(cloudData.updatedAt || 0) > localBaseUpdatedAt + 1000 &&
+        cloudData.updatedBy !== incoming.updatedBy
+      ) {
         const err = new Error("雲端有較新資料");
         err.code = "CLOUD_NEWER";
         err.cloudData = cloudData;
@@ -106,7 +110,7 @@ export async function pushTripToCloud(roomCode, payload, options = {}) {
     updatedAt: Date.now()
   };
 
-  await setDoc(docRef, recordToSave, { merge: false });
+  await set(tripRef, recordToSave);
   saveLocalTripState(code, recordToSave);
   return recordToSave;
 }
