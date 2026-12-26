@@ -6,7 +6,7 @@ import {
   set
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-// 請換成你 Firebase 專案原本的完整設定（包含 databaseURL）
+// 換成你 Firebase 專案原本的完整設定
 const firebaseConfig = {
   apiKey: "YOUR_FIREBASE_API_KEY",
   authDomain: "travel-app-5bf9c.firebaseapp.com",
@@ -31,6 +31,11 @@ function getTripRef(roomCode) {
   return ref(db, `trips/${normalizeRoomCode(roomCode)}`);
 }
 
+function toPlainArray(val) {
+  if (!Array.isArray(val)) return [];
+  return JSON.parse(JSON.stringify(val.filter(v => v !== undefined && v !== null)));
+}
+
 function sanitizePayload(roomCode, payload = {}) {
   const now = Date.now();
   const days = Array.isArray(payload.days)
@@ -42,14 +47,22 @@ function sanitizePayload(roomCode, payload = {}) {
   return {
     roomCode: normalizeRoomCode(roomCode),
     tripTitle: String(payload.tripTitle || "2026 沖繩自駕小旅行"),
-    members: Array.isArray(payload.members) && payload.members.length ? payload.members : ["A", "B"],
-    days,
-    itinerary: days,
-    checklist: Array.isArray(payload.checklist) ? payload.checklist : [],
-    expenses: Array.isArray(payload.expenses) ? payload.expenses : [],
-    phrases: Array.isArray(payload.phrases) ? payload.phrases : [],
-    menuItems: Array.isArray(payload.menuItems) ? payload.menuItems : [],
-    orderedHistory: Array.isArray(payload.orderedHistory) ? payload.orderedHistory : [],
+    members: Array.isArray(payload.members) && payload.members.length
+      ? toPlainArray(payload.members)
+      : ["A", "B"],
+    days: toPlainArray(days),
+    itinerary: toPlainArray(days),
+    checklist: toPlainArray(payload.checklist),
+    expenses: toPlainArray(payload.expenses),
+    phrases: toPlainArray(payload.phrases),
+    menuItems: toPlainArray(payload.menuItems).map((m, i) => ({
+      id: String(m.id || `m-${i}`),
+      orig: String(m.orig || ""),
+      zh: String(m.zh || m.orig || ""),
+      price: Number(m.price) || 0,
+      qty: Number(m.qty) || 0
+    })),
+    orderedHistory: toPlainArray(payload.orderedHistory),
     updatedAt: Number(payload.updatedAt) || now,
     updatedBy: String(payload.updatedBy || "我"),
     syncedAt: now
@@ -88,11 +101,11 @@ export async function pushTripToCloud(roomCode, payload, options = {}) {
   const tripRef = getTripRef(code);
   const incoming = sanitizePayload(code, payload);
 
-  if (!options.force) {
+  if (!options.force && options.checkConflict) {
     const snap = await get(tripRef);
     if (snap.exists()) {
       const cloudData = sanitizePayload(code, snap.val() || {});
-      const localBaseUpdatedAt = Number(options.baseUpdatedAt ?? incoming.updatedAt ?? 0);
+      const localBaseUpdatedAt = Number(options.baseUpdatedAt ?? 0);
       if (
         Number(cloudData.updatedAt || 0) > localBaseUpdatedAt + 1000 &&
         cloudData.updatedBy !== incoming.updatedBy
@@ -105,10 +118,10 @@ export async function pushTripToCloud(roomCode, payload, options = {}) {
     }
   }
 
-  const recordToSave = {
+  const recordToSave = JSON.parse(JSON.stringify({
     ...incoming,
     updatedAt: Date.now()
-  };
+  }));
 
   await set(tripRef, recordToSave);
   saveLocalTripState(code, recordToSave);
