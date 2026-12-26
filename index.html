@@ -646,7 +646,7 @@
       ],
       fxRate: 0.215,
       menuLang: "auto",
-      menuViewMode: "order", // "order" | "waiter"
+      menuViewMode: "order",
       menuItems: [
         { id: "m1", orig: "石垣牛ステーキ定食", zh: "石垣牛牛排定食", price: 3200, qty: 0 },
         { id: "m2", orig: "オリオン生ビール", zh: "Orion 生啤酒", price: 650, qty: 0 }
@@ -752,7 +752,6 @@
       render();
     }
 
-    // 導覽
     document.querySelectorAll("nav.bottom-nav .nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         state.activeTab = btn.dataset.tab;
@@ -767,7 +766,6 @@
       });
     });
 
-    // 房間、暱稱、Gemini API Key 與 JSON 備份
     document.getElementById("room-badge-btn").addEventListener("click", () => {
       const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
       document.getElementById("info-modal-title").textContent = "房間、暱稱與 API 設定";
@@ -813,7 +811,6 @@
       };
     });
 
-    // Firebase 上傳 / 拉取
     document.getElementById("cloud-push-btn").addEventListener("click", async () => {
       if (!window.firebaseSync) return showToast("同步模組尚未載入");
       try {
@@ -842,7 +839,6 @@
       }
     });
 
-    // 票券與匯率
     document.getElementById("open-tickets-btn").addEventListener("click", () => {
       document.getElementById("info-modal-title").textContent = "重要票券夾";
       document.getElementById("info-modal-body").innerHTML = state.tickets.map(t => `
@@ -876,7 +872,6 @@
       document.getElementById("fx-jpy").oninput = updateFx;
     });
 
-    // 行程匯入 Modal
     document.getElementById("tab-paste-btn").addEventListener("click", () => {
       document.getElementById("tab-paste-btn").classList.add("active");
       document.getElementById("tab-file-btn").classList.remove("active");
@@ -922,7 +917,6 @@
       }
     });
 
-    // 主渲染
     function render() {
       document.getElementById("trip-title-display").textContent = state.tripTitle;
       document.getElementById("room-code-text").textContent = `${state.roomCode} · ${state.nickname}`;
@@ -935,7 +929,6 @@
       else renderSplit(main);
     }
 
-    // 1. 行程
     function renderItinerary(main) {
       const chips = [
         `<button class="day-chip ${state.activeDayIndex === 0 ? "active" : ""}" data-day="0"><span class="d-label">行前清單</span><span class="d-sub">準備/退房</span></button>`,
@@ -1058,7 +1051,6 @@
       });
     }
 
-    // 2. 掃菜單（API Key 拍照辨識 + 快貼備援 + 選數量 + 給店員看原文）
     function renderMenu(main) {
       const hasKey = Boolean(localStorage.getItem(GEMINI_KEY_STORAGE));
       const selectedItems = state.menuItems.filter(m => (m.qty || 0) > 0);
@@ -1091,7 +1083,7 @@
       main.innerHTML = `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-            <strong>拍照掃菜單（API Key 版）</strong>
+            <strong>相簿／拍照掃菜單（API Key 版）</strong>
             <span class="tag-pill">${hasKey ? "已設 Key" : "未設 Key"}</span>
           </div>
           <div style="display:flex;gap:8px;margin-bottom:8px;">
@@ -1102,9 +1094,9 @@
               <option value="韓文" ${state.menuLang === "韓文" ? "selected" : ""}>韓文</option>
               <option value="捷克文" ${state.menuLang === "捷克文" ? "selected" : ""}>捷克文</option>
             </select>
-            <input type="file" id="menu-photo-input" accept="image/*" capture="environment" />
+            <input type="file" id="menu-photo-input" accept="image/*" />
           </div>
-          <div class="item-note" id="menu-ocr-status">選擇菜單照片後自動辨識並轉成中文；若無 Key 可用下方快貼備援。</div>
+          <div class="item-note" id="menu-ocr-status">可從相簿選圖或拍照辨識並轉成中文；若無 Key 可用下方快貼備援。</div>
         </div>
 
         <div class="card">
@@ -1250,7 +1242,6 @@
       });
     }
 
-    // 3. 常用對話翻譯（可新增／刪除、放大出示、隨 Firebase 同步）
     function renderPhrases(main) {
       main.innerHTML = `
         <div class="card">
@@ -1312,7 +1303,6 @@
       });
     }
 
-    // 4. 記帳分帳（自訂成員名單 + 付款人下拉 + 刪除）
     function renderSplit(main) {
       const totalJpy = state.expenses.reduce((sum, e) => sum + (Number(e.jpy) || 0), 0);
       const payerOptions = state.members.length ? state.members : ["A", "B"];
