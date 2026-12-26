@@ -768,6 +768,14 @@
       render();
     }
 
+    function ensureSyncReady() {
+      if (window.firebaseSync && typeof window.firebaseSync.pushTripToCloud === "function") {
+        return true;
+      }
+      showToast("同步模組尚未載入，請重新整理或檢查 firebase-sync.js");
+      return false;
+    }
+
     document.querySelectorAll("nav.bottom-nav .nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         state.activeTab = btn.dataset.tab;
@@ -809,7 +817,7 @@
       };
 
       document.getElementById("export-json-btn").onclick = () => {
-        if (!window.firebaseSync) return showToast("同步模組尚未載入");
+        if (!ensureSyncReady()) return;
         window.firebaseSync.exportTripJson(state.roomCode, getSyncPayload());
         showToast("已匯出 JSON 備份");
       };
@@ -822,7 +830,7 @@
     });
 
     document.getElementById("cloud-push-btn").addEventListener("click", async () => {
-      if (!window.firebaseSync) return showToast("同步模組尚未載入");
+      if (!ensureSyncReady()) return;
       try {
         const saved = await window.firebaseSync.pushTripToCloud(state.roomCode, getSyncPayload(), {
           baseUpdatedAt: state.baseUpdatedAt
@@ -843,7 +851,7 @@
     });
 
     document.getElementById("cloud-pull-btn").addEventListener("click", async () => {
-      if (!window.firebaseSync) return showToast("同步模組尚未載入");
+      if (!ensureSyncReady()) return;
       try {
         const cloud = await window.firebaseSync.pullTripFromCloud(state.roomCode);
         if (!cloud) return showToast("這間房間目前沒有雲端資料");
@@ -921,7 +929,7 @@
     });
     document.getElementById("itinerary-file-input").addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
-      if (!file || !window.firebaseSync) return;
+      if (!file || !ensureSyncReady()) return;
       try {
         const parsed = await window.firebaseSync.importTripJsonFile(file);
         applyImportedPayload(parsed);
@@ -1522,7 +1530,7 @@
       pullTripFromCloud,
       exportTripJson,
       importTripJsonFile
-    } from "./sync.js";
+    } from "./firebase-sync.js";
 
     window.firebaseSync = {
       loadLocalTripState,
