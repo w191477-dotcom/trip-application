@@ -65,7 +65,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .brand-badge {
@@ -81,7 +82,7 @@
       flex-shrink: 0;
     }
 
-    .trip-meta { flex: 1; min-width: 0; }
+    .trip-meta { flex: 1; min-width: 120px; }
 
     .trip-title {
       font-size: 15px;
@@ -248,7 +249,7 @@
     .item-title { font-size: 15px; font-weight: 700; }
     .item-note { font-size: 13px; color: var(--muted); line-height: 1.45; }
 
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     .action-btn {
       border: 1px solid var(--line);
@@ -305,6 +306,56 @@
       display: flex;
       flex-direction: column;
       gap: 5px;
+    }
+
+    .member-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .member-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .member-chip button {
+      border: none;
+      background: transparent;
+      color: var(--danger);
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .qty-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .qty-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .show-card-box {
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 18px;
+      text-align: center;
+    }
+    .show-card-jp {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.45;
+      margin: 10px 0;
     }
 
     nav.bottom-nav {
@@ -410,12 +461,12 @@
       border: 2px dashed #94a3b8;
       border-radius: 14px;
       background: var(--surface-2);
-      padding: 18px 14px;
+      padding: 16px 12px;
       text-align: center;
       cursor: pointer;
     }
 
-    textarea, input[type="text"], input[type="number"], select {
+    textarea, input[type="text"], input[type="number"], input[type="password"], select {
       width: 100%;
       border: 1px solid var(--line);
       border-radius: 10px;
@@ -455,7 +506,7 @@
         <div class="brand-badge">沖繩</div>
         <div class="trip-meta">
           <div class="trip-title" id="trip-title-display">2026 沖繩自駕小旅行</div>
-          <div class="room-sub" id="room-badge-btn" title="點擊切換房間、雲端同步或匯出匯入 JSON">
+          <div class="room-sub" id="room-badge-btn" title="點擊切換房間、暱稱、API Key 或匯出匯入 JSON">
             <span class="dot-live"></span>
             <span id="room-code-text">okinawa-6p · 6人協作</span>
           </div>
@@ -484,7 +535,7 @@
       </button>
       <button class="nav-btn" data-tab="lens">
         <span class="nav-icon">📷</span>
-        <span>識景</span>
+        <span>常用句</span>
       </button>
       <button class="nav-btn" data-tab="split">
         <span class="nav-icon">💴</span>
@@ -499,7 +550,7 @@
       <div class="modal-head">
         <div>
           <div style="font-size:11px;font-weight:700;color:#c2410c;">AI 智慧解析與檔案匯入</div>
-          <h3 style="margin:2px 0 0;font-size:18px;">加入行程與自動設定提醒</h3>
+          <h3 style="margin:2px 0 0;font-size:18px;">加入行程</h3>
         </div>
         <button class="close-btn" data-close="import-modal">✕</button>
       </div>
@@ -544,12 +595,25 @@
   <div class="toast" id="toast-box"></div>
 
   <script>
-    const STORAGE_KEY = "tripmate_ai_state_v2";
+    const STORAGE_KEY = "tripmate_ai_state_v3";
+    const GEMINI_KEY_STORAGE = "tripmate_gemini_api_key";
+
+    const DEFAULT_PHRASES = [
+      { id: "ph-1", zh: "我想要一個這個", orig: "これ一つお願いします", reading: "Kore hitotsu onegai shimasu", lang: "ja" },
+      { id: "ph-2", zh: "信用卡感應", orig: "クレジットカードのタッチで", reading: "Kurejitto kādo no tacchi de", lang: "ja" },
+      { id: "ph-3", zh: "詢問洗手間位置", orig: "お手洗いはどこですか？", reading: "Otearai wa doko desu ka?", lang: "ja" },
+      { id: "ph-4", zh: "這多少錢", orig: "これはいくらですか？", reading: "Kore wa ikura desu ka?", lang: "ja" },
+      { id: "ph-5", zh: "有沒有其他尺碼", orig: "他のサイズはありますか？", reading: "Hoka no saizu wa arimasu ka?", lang: "ja" },
+      { id: "ph-6", zh: "免稅可以嗎", orig: "免税できますか？", reading: "Menzei dekimasu ka?", lang: "ja" },
+      { id: "ph-7", zh: "可以分開結帳嗎", orig: "別々でお会計できますか？", reading: "Betsubetsu de okaikei dekimasu ka?", lang: "ja" },
+      { id: "ph-8", zh: "能不能不要辣／去冰", orig: "辛さなし・氷なしでお願いします", reading: "Karasa nashi, kōri nashi de onegai shimasu", lang: "ja" }
+    ];
 
     const DEFAULT_STATE = {
       tripTitle: "2026 沖繩自駕小旅行",
       roomCode: "okinawa-6p",
-      members: ["我", "旅伴"],
+      nickname: "我",
+      members: ["A", "B"],
       activeTab: "itinerary",
       activeDayIndex: 1,
       preChecklist: [
@@ -569,25 +633,11 @@
           theme: "那霸抵達 → 美國村海景燒肉",
           anchor: { title: "18:30 琉球の牛 恩納別館", tip: "最晚 17:55 出發" },
           items: [
-            { id: "i1", time: "12:15", title: "泊港魚市場海鮮午餐", tag: "在地美食", note: "現切生魚片、海鮮丼", done: false, transit: null }
+            { id: "i1", time: "12:15", title: "泊港魚市場海鮮午餐", tag: "在地美食", note: "", done: false }
           ]
         },
-        {
-          id: "day-2",
-          label: "第二天",
-          date: "10/16 (五)",
-          theme: "古宇利島兜風",
-          anchor: null,
-          items: []
-        },
-        {
-          id: "day-3",
-          label: "第三天",
-          date: "10/17 (六)",
-          theme: "國際通採買與返程",
-          anchor: null,
-          items: []
-        }
+        { id: "day-2", label: "第二天", date: "10/16 (五)", theme: "古宇利島兜風", anchor: null, items: [] },
+        { id: "day-3", label: "第三天", date: "10/17 (六)", theme: "國際通採買與返程", anchor: null, items: [] }
       ],
       tickets: [
         { name: "星宇航空 JX870 / JX871", detail: "桃園 ⇄ 那霸 · 電子機票已存檔" },
@@ -595,18 +645,15 @@
         { name: "美麗海水族館門票", detail: "電子憑證 QR Code" }
       ],
       fxRate: 0.215,
-      dietFilters: ["不吃牛", "不吃豬", "全素", "不含酒"],
-      activeDiet: [],
+      menuLang: "auto",
+      menuViewMode: "order", // "order" | "waiter"
       menuItems: [
-        { jp: "石垣牛ステーキ定食", zh: "石垣牛牛排定食", price: "¥3,200", tags: ["牛肉"], desc: "鐵板現煎石垣牛排" },
-        { jp: "アグー豚のしゃぶしゃぶ", zh: "阿古豬涮涮鍋", price: "¥2,800", tags: ["豬肉"], desc: "沖繩原生阿古豬肉片" },
-        { jp: "オリオン生ビール", zh: "Orion 生啤酒", price: "¥650", tags: ["酒精"], desc: "沖繩在地生啤酒" }
+        { id: "m1", orig: "石垣牛ステーキ定食", zh: "石垣牛牛排定食", price: 3200, qty: 0 },
+        { id: "m2", orig: "オリオン生ビール", zh: "Orion 生啤酒", price: 650, qty: 0 }
       ],
-      lensHistory: [
-        { title: "萬座毛 象鼻岩斷崖", summary: "隆起珊瑚礁形成的海蝕斷崖，注意防曬與護欄。" }
-      ],
+      phrases: DEFAULT_PHRASES,
       expenses: [
-        { id: "e1", title: "泊港魚市場海鮮丼", jpy: 4400, payer: "我", splitWith: ["我", "旅伴"] }
+        { id: "e1", title: "泊港魚市場海鮮丼", jpy: 4400, payer: "A", createdBy: "我" }
       ],
       updatedAt: Date.now(),
       updatedBy: "我"
@@ -624,7 +671,10 @@
         return {
           ...cloneState(DEFAULT_STATE),
           ...parsed,
+          members: Array.isArray(parsed.members) && parsed.members.length ? parsed.members : cloneState(DEFAULT_STATE.members),
           days: Array.isArray(parsed.days) && parsed.days.length ? parsed.days : cloneState(DEFAULT_STATE.days),
+          menuItems: Array.isArray(parsed.menuItems) ? parsed.menuItems : cloneState(DEFAULT_STATE.menuItems),
+          phrases: Array.isArray(parsed.phrases) && parsed.phrases.length ? parsed.phrases : cloneState(DEFAULT_PHRASES),
           expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
         };
       } catch {
@@ -636,6 +686,7 @@
 
     function saveState(note = "已存本機") {
       state.updatedAt = Date.now();
+      state.updatedBy = state.nickname || "我";
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         const el = document.getElementById("sync-status-text");
@@ -650,7 +701,7 @@
       box.textContent = msg;
       box.classList.add("show");
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => box.classList.remove("show"), 2400);
+      window.__toastTimer = setTimeout(() => box.classList.remove("show"), 2500);
     }
 
     function escapeHtml(str) {
@@ -669,21 +720,27 @@
       return {
         roomCode: state.roomCode,
         tripTitle: state.tripTitle,
+        members: state.members,
         days: state.days,
         itinerary: state.days,
         checklist,
         expenses: state.expenses,
+        phrases: state.phrases,
+        menuItems: state.menuItems,
         updatedAt: state.updatedAt || Date.now(),
-        updatedBy: state.updatedBy || "我"
+        updatedBy: state.nickname || "我"
       };
     }
 
     function applyImportedPayload(payload) {
       if (!payload || typeof payload !== "object") return;
       if (payload.tripTitle) state.tripTitle = payload.tripTitle;
+      if (Array.isArray(payload.members) && payload.members.length) state.members = payload.members;
       if (Array.isArray(payload.days) && payload.days.length) state.days = payload.days;
       else if (Array.isArray(payload.itinerary) && payload.itinerary.length) state.days = payload.itinerary;
       if (Array.isArray(payload.expenses)) state.expenses = payload.expenses;
+      if (Array.isArray(payload.phrases) && payload.phrases.length) state.phrases = payload.phrases;
+      if (Array.isArray(payload.menuItems)) state.menuItems = payload.menuItems;
       if (Array.isArray(payload.checklist)) {
         const pre = payload.checklist.filter(x => x.group !== "post");
         const post = payload.checklist.filter(x => x.group === "post");
@@ -691,7 +748,7 @@
         if (post.length) state.postChecklist = post;
       }
       state.updatedAt = payload.updatedAt || Date.now();
-      saveState("已套用資料");
+      saveState("已套用雲端資料");
       render();
     }
 
@@ -699,27 +756,30 @@
     document.querySelectorAll("nav.bottom-nav .nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         state.activeTab = btn.dataset.tab;
-        document.querySelectorAll("nav.bottom-nav .nav-btn").forEach(b => b.classList.toggle("active", b === btn));
         saveState();
         render();
       });
     });
 
-    // Modal 關閉
     document.querySelectorAll("[data-close]").forEach(btn => {
       btn.addEventListener("click", () => {
         document.getElementById(btn.getAttribute("data-close")).classList.remove("open");
       });
     });
 
-    // 房間設定與 JSON 備份
+    // 房間、暱稱、Gemini API Key 與 JSON 備份
     document.getElementById("room-badge-btn").addEventListener("click", () => {
-      document.getElementById("info-modal-title").textContent = "房間同步碼與離線備份";
+      const savedKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+      document.getElementById("info-modal-title").textContent = "房間、暱稱與 API 設定";
       document.getElementById("info-modal-body").innerHTML = `
+        <label style="font-size:12px;font-weight:700;">我的暱稱（同步時顯示 updatedBy）</label>
+        <input type="text" id="edit-nickname" value="${escapeHtml(state.nickname)}" style="margin:4px 0 10px;" />
         <label style="font-size:12px;font-weight:700;">旅程標題</label>
         <input type="text" id="edit-trip-title" value="${escapeHtml(state.tripTitle)}" style="margin:4px 0 10px;" />
-        <label style="font-size:12px;font-weight:700;">房間代碼（6 人共用同一個，建議純英數與 -）</label>
-        <input type="text" id="edit-room-code" value="${escapeHtml(state.roomCode)}" style="margin:4px 0 12px;" />
+        <label style="font-size:12px;font-weight:700;">房間代碼（6 人共用，建議純英數與 -）</label>
+        <input type="text" id="edit-room-code" value="${escapeHtml(state.roomCode)}" style="margin:4px 0 10px;" />
+        <label style="font-size:12px;font-weight:700;">Gemini API Key（僅存本機，用於菜單拍照辨識）</label>
+        <input type="password" id="edit-gemini-key" value="${escapeHtml(savedKey)}" placeholder="AIza..." style="margin:4px 0 12px;" />
         <div class="btn-row">
           <button type="button" class="action-btn primary" id="save-room-btn">儲存設定</button>
           <button type="button" class="action-btn accent" id="export-json-btn">匯出 JSON</button>
@@ -727,18 +787,25 @@
         </div>
       `;
       document.getElementById("info-modal").classList.add("open");
+
       document.getElementById("save-room-btn").onclick = () => {
+        state.nickname = document.getElementById("edit-nickname").value.trim() || "我";
         state.tripTitle = document.getElementById("edit-trip-title").value.trim() || state.tripTitle;
         state.roomCode = document.getElementById("edit-room-code").value.trim() || state.roomCode;
-        saveState("房間設定已更新");
+        const keyVal = document.getElementById("edit-gemini-key").value.trim();
+        if (keyVal) localStorage.setItem(GEMINI_KEY_STORAGE, keyVal);
+        else localStorage.removeItem(GEMINI_KEY_STORAGE);
+        saveState("設定已更新（未上傳）");
         document.getElementById("info-modal").classList.remove("open");
         render();
       };
+
       document.getElementById("export-json-btn").onclick = () => {
         if (!window.firebaseSync) return showToast("同步模組尚未載入");
         window.firebaseSync.exportTripJson(state.roomCode, getSyncPayload());
         showToast("已匯出 JSON 備份");
       };
+
       document.getElementById("open-import-json-btn").onclick = () => {
         document.getElementById("info-modal").classList.remove("open");
         document.getElementById("tab-file-btn").click();
@@ -746,7 +813,7 @@
       };
     });
 
-    // 上傳 / 拉取 Firebase
+    // Firebase 上傳 / 拉取
     document.getElementById("cloud-push-btn").addEventListener("click", async () => {
       if (!window.firebaseSync) return showToast("同步模組尚未載入");
       try {
@@ -809,25 +876,22 @@
       document.getElementById("fx-jpy").oninput = updateFx;
     });
 
-    // 匯入 Modal 切換與 JSON 匯入
+    // 行程匯入 Modal
     document.getElementById("tab-paste-btn").addEventListener("click", () => {
       document.getElementById("tab-paste-btn").classList.add("active");
       document.getElementById("tab-file-btn").classList.remove("active");
       document.getElementById("panel-paste").style.display = "block";
       document.getElementById("panel-file").style.display = "none";
     });
-
     document.getElementById("tab-file-btn").addEventListener("click", () => {
       document.getElementById("tab-file-btn").classList.add("active");
       document.getElementById("tab-paste-btn").classList.remove("active");
       document.getElementById("panel-file").style.display = "block";
       document.getElementById("panel-paste").style.display = "none";
     });
-
     document.getElementById("fill-sample-paste-btn").addEventListener("click", () => {
-      document.getElementById("quick-paste-input").value = "Day 1 14:00 美國村逛街\nDay 2 10:00 美麗海水族館";
+      document.getElementById("quick-paste-input").value = "Day 1 14:00 美國村逛街\nDay 2 美麗海水族館";
     });
-
     document.getElementById("apply-quick-paste-btn").addEventListener("click", () => {
       const lines = document.getElementById("quick-paste-input").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (!lines.length) return showToast("請先輸入行程文字");
@@ -837,15 +901,14 @@
         const tm = line.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
         const time = tm ? `${tm[1].padStart(2, "0")}:${tm[2]}` : "待定";
         const title = line.replace(/(?:day|第)\s*\d+\s*天?/gi, "").replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, "").trim() || `行程 ${i + 1}`;
-        state.days[dayIdx].items.push({ id: `imp-${Date.now()}-${i}`, time, title, tag: "匯入", note: "", done: false, transit: null });
+        state.days[dayIdx].items.push({ id: `imp-${Date.now()}-${i}`, time, title, tag: "匯入", note: "", done: false });
       });
       saveState("已加入行程（未上傳）");
       document.getElementById("quick-paste-input").value = "";
       document.getElementById("import-modal").classList.remove("open");
       render();
-      showToast("已加入行程（記得按上傳同步）");
+      showToast("已加入行程，記得按上傳同步");
     });
-
     document.getElementById("itinerary-file-input").addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file || !window.firebaseSync) return;
@@ -859,19 +922,20 @@
       }
     });
 
-    // 渲染
+    // 主渲染
     function render() {
       document.getElementById("trip-title-display").textContent = state.tripTitle;
-      document.getElementById("room-code-text").textContent = `${state.roomCode} · 6人協作`;
+      document.getElementById("room-code-text").textContent = `${state.roomCode} · ${state.nickname}`;
       document.querySelectorAll("nav.bottom-nav .nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === state.activeTab));
 
       const main = document.getElementById("main-content");
       if (state.activeTab === "itinerary") renderItinerary(main);
       else if (state.activeTab === "menu") renderMenu(main);
-      else if (state.activeTab === "lens") renderLens(main);
+      else if (state.activeTab === "lens") renderPhrases(main);
       else renderSplit(main);
     }
 
+    // 1. 行程
     function renderItinerary(main) {
       const chips = [
         `<button class="day-chip ${state.activeDayIndex === 0 ? "active" : ""}" data-day="0"><span class="d-label">行前清單</span><span class="d-sub">準備/退房</span></button>`,
@@ -902,12 +966,17 @@
         const items = Array.isArray(day.items) ? day.items : [];
         bodyHtml = `
           <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
               <div>
                 <div style="font-size:16px;font-weight:700;">${escapeHtml(day.theme)}</div>
                 <div class="item-note">${escapeHtml(day.label)} · ${escapeHtml(day.date)}</div>
               </div>
-              <button class="action-btn primary" id="open-import-btn">＋ 匯入</button>
+              <button class="action-btn" id="open-import-btn">匯入</button>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="new-place-input" placeholder="地點／行程名稱（必填）" style="flex:2;" />
+              <input type="text" id="new-time-input" placeholder="時間（選填）" style="flex:1;" />
+              <button type="button" class="action-btn primary" id="add-place-btn">新增</button>
             </div>
           </div>
           ${day.anchor ? `
@@ -920,17 +989,16 @@
           ${items.length ? items.map((it, idx) => `
             <div class="item-card ${it.done ? "done" : ""}">
               <div class="item-top">
-                <span class="time-pill">${escapeHtml(it.time)}</span>
+                <span class="time-pill">${escapeHtml(it.time || "待定")}</span>
                 <span class="tag-pill">${escapeHtml(it.tag || "行程")}</span>
               </div>
               <div class="item-title">${escapeHtml(it.title)}</div>
-              ${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ""}
               <div class="btn-row">
                 <button type="button" class="action-btn" data-toggle-done="${idx}">${it.done ? "標記未完成" : "標記完成"}</button>
                 <button type="button" class="action-btn danger" data-del-item="${idx}">刪除</button>
               </div>
             </div>
-          `).join("") : `<div class="card item-note">這天目前沒有行程，可按上方「＋ 匯入」新增。</div>`}
+          `).join("") : `<div class="card item-note">這天目前沒有行程。</div>`}
         `;
       }
 
@@ -946,13 +1014,26 @@
       const openImport = document.getElementById("open-import-btn");
       if (openImport) openImport.onclick = () => document.getElementById("import-modal").classList.add("open");
 
+      const addPlaceBtn = document.getElementById("add-place-btn");
+      if (addPlaceBtn) {
+        addPlaceBtn.onclick = () => {
+          const title = document.getElementById("new-place-input").value.trim();
+          const time = document.getElementById("new-time-input").value.trim() || "待定";
+          if (!title) return showToast("請先輸入地點名稱");
+          const day = state.days[state.activeDayIndex - 1];
+          day.items.push({ id: `it-${Date.now()}`, time, title, tag: "自訂", note: "", done: false });
+          saveState("已新增行程（未上傳）");
+          render();
+          showToast("已新增行程，記得按上傳同步");
+        };
+      }
+
       main.querySelectorAll("[data-pre]").forEach(cb => {
         cb.onchange = () => {
           state.preChecklist[parseInt(cb.dataset.pre, 10)].done = cb.checked;
           saveState("已更新清單（未上傳）");
         };
       });
-
       main.querySelectorAll("[data-toggle-done]").forEach(btn => {
         btn.onclick = () => {
           const day = state.days[state.activeDayIndex - 1];
@@ -963,55 +1044,308 @@
           render();
         };
       });
-
       main.querySelectorAll("[data-del-item]").forEach(btn => {
         btn.onclick = () => {
           const day = state.days[state.activeDayIndex - 1];
-          if (!day || !Array.isArray(day.items)) return;
           const idx = parseInt(btn.dataset.delItem, 10);
-          const target = day.items[idx];
-          if (!target) return;
-          if (!confirm(`確定要刪除行程「${target.title}」嗎？`)) return;
+          const target = day?.items?.[idx];
+          if (!target || !confirm(`確定要刪除行程「${target.title}」嗎？`)) return;
           day.items.splice(idx, 1);
-          saveState("已刪除本機行程（未上傳）");
+          saveState("已刪除行程（未上傳）");
           render();
-          showToast("已刪除行程，記得按上方「上傳」同步");
+          showToast("已刪除行程，記得按上傳同步");
         };
       });
     }
 
+    // 2. 掃菜單（API Key 拍照辨識 + 快貼備援 + 選數量 + 給店員看原文）
     function renderMenu(main) {
-      main.innerHTML = state.menuItems.map(m => `
+      const hasKey = Boolean(localStorage.getItem(GEMINI_KEY_STORAGE));
+      const selectedItems = state.menuItems.filter(m => (m.qty || 0) > 0);
+      const totalOrderJpy = selectedItems.reduce((sum, m) => sum + (Number(m.price) || 0) * (m.qty || 0), 0);
+
+      if (state.menuViewMode === "waiter") {
+        main.innerHTML = `
+          <div class="card">
+            <div class="btn-row" style="justify-content:space-between;margin-bottom:10px;">
+              <strong>給服務生看的點餐卡</strong>
+              <button type="button" class="action-btn" id="back-order-btn">切回中文清單</button>
+            </div>
+            <div class="show-card-box">
+              <div style="font-size:13px;opacity:0.8;">注文お願いします。</div>
+              ${selectedItems.length ? selectedItems.map(m => `
+                <div class="show-card-jp">×${m.qty} ${escapeHtml(m.orig)}</div>
+                <div style="font-size:13px;opacity:0.75;margin-bottom:8px;">${escapeHtml(m.zh)} · ¥${(Number(m.price || 0) * m.qty).toLocaleString()}</div>
+              `).join("") : `<div class="show-card-jp">尚未選擇數量</div>`}
+              <div style="font-size:14px;margin-top:8px;">合計參考：¥${totalOrderJpy.toLocaleString()}</div>
+            </div>
+          </div>
+        `;
+        document.getElementById("back-order-btn").onclick = () => {
+          state.menuViewMode = "order";
+          render();
+        };
+        return;
+      }
+
+      main.innerHTML = `
         <div class="card">
-          <div style="font-weight:700;">${escapeHtml(m.zh)} <span class="item-note">(${escapeHtml(m.price)})</span></div>
-          <div class="item-note">${escapeHtml(m.jp)} · ${escapeHtml(m.desc)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong>拍照掃菜單（API Key 版）</strong>
+            <span class="tag-pill">${hasKey ? "已設 Key" : "未設 Key"}</span>
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <select id="menu-lang-select">
+              <option value="auto" ${state.menuLang === "auto" ? "selected" : ""}>自動偵測語言</option>
+              <option value="日文" ${state.menuLang === "日文" ? "selected" : ""}>日文</option>
+              <option value="英文" ${state.menuLang === "英文" ? "selected" : ""}>英文</option>
+              <option value="韓文" ${state.menuLang === "韓文" ? "selected" : ""}>韓文</option>
+              <option value="捷克文" ${state.menuLang === "捷克文" ? "selected" : ""}>捷克文</option>
+            </select>
+            <input type="file" id="menu-photo-input" accept="image/*" capture="environment" />
+          </div>
+          <div class="item-note" id="menu-ocr-status">選擇菜單照片後自動辨識並轉成中文；若無 Key 可用下方快貼備援。</div>
         </div>
-      `).join("");
+
+        <div class="card">
+          <strong>文字快貼／手動加菜備援</strong>
+          <textarea id="menu-paste-text" rows="2" placeholder="每行：原文 | 中文 | 價格（例如：ラーメン | 拉麵 | 980）" style="margin:8px 0;"></textarea>
+          <div class="btn-row">
+            <button type="button" class="action-btn" id="apply-menu-paste-btn">加入清單</button>
+            <button type="button" class="action-btn accent" id="go-waiter-btn">完成點餐（轉原文給店員）</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <strong>菜單列表（已選 ${selectedItems.reduce((s, m) => s + m.qty, 0)} 份）</strong>
+            <strong>¥${totalOrderJpy.toLocaleString()}</strong>
+          </div>
+          ${state.menuItems.map((m, idx) => `
+            <div class="menu-item" style="margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div>
+                  <div style="font-weight:700;">${escapeHtml(m.zh)} <span class="item-note">¥${Number(m.price || 0).toLocaleString()}</span></div>
+                  <div class="item-note">${escapeHtml(m.orig)}</div>
+                </div>
+                <div class="qty-box">
+                  <button type="button" class="qty-btn" data-qty-minus="${idx}">-</button>
+                  <span style="min-width:20px;text-align:center;font-weight:700;">${m.qty || 0}</span>
+                  <button type="button" class="qty-btn" data-qty-plus="${idx}">+</button>
+                  <button type="button" class="action-btn danger" data-del-menu="${idx}">刪</button>
+                </div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      document.getElementById("menu-lang-select").onchange = (e) => {
+        state.menuLang = e.target.value;
+        saveState();
+      };
+
+      document.getElementById("go-waiter-btn").onclick = () => {
+        state.menuViewMode = "waiter";
+        render();
+      };
+
+      document.getElementById("apply-menu-paste-btn").onclick = () => {
+        const lines = document.getElementById("menu-paste-text").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (!lines.length) return showToast("請先輸入菜色");
+        lines.forEach((line, i) => {
+          const [orig, zh, price] = line.split("|").map(s => (s || "").trim());
+          state.menuItems.push({
+            id: `m-${Date.now()}-${i}`,
+            orig: orig || line,
+            zh: zh || orig || line,
+            price: parseInt(price, 10) || 0,
+            qty: 0
+          });
+        });
+        saveState("已更新菜單（未上傳）");
+        render();
+      };
+
+      document.getElementById("menu-photo-input").onchange = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const apiKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+        const statusEl = document.getElementById("menu-ocr-status");
+        if (!apiKey) {
+          statusEl.textContent = "尚未設定 Gemini API Key，請點上方房間列填入 Key 或用快貼備援。";
+          return;
+        }
+        statusEl.textContent = "正在辨識菜單照片...";
+        try {
+          const base64 = await fileToBase64(file);
+          const langHint = state.menuLang === "auto" ? "自動偵測語言" : `語言為${state.menuLang}`;
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [
+                    { text: `請辨識這張菜單（${langHint}），只回傳 JSON 陣列，每筆包含 orig（原文菜名）、zh（繁體中文菜名）、price（數字日圓或當地價格，未知填 0）。` },
+                    { inlineData: { mimeType: file.type || "image/jpeg", data: base64 } }
+                  ]
+                }]
+              })
+            }
+          );
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const match = text.match(/\[[\s\S]*\]/);
+          const list = match ? JSON.parse(match[0]) : [];
+          if (!Array.isArray(list) || !list.length) throw new Error("未解析出菜色");
+          const parsedItems = list.map((x, i) => ({
+            id: `m-${Date.now()}-${i}`,
+            orig: String(x.orig || ""),
+            zh: String(x.zh || x.orig || ""),
+            price: Number(x.price) || 0,
+            qty: 0
+          }));
+          state.menuItems = [...parsedItems, ...state.menuItems];
+          saveState("已辨識菜單（未上傳）");
+          render();
+          showToast(`已帶入 ${parsedItems.length} 道菜`);
+        } catch (err) {
+          statusEl.textContent = `辨識失敗：${err.message || "請改用快貼備援"}`;
+        }
+      };
+
+      main.querySelectorAll("[data-qty-plus]").forEach(btn => {
+        btn.onclick = () => {
+          const item = state.menuItems[parseInt(btn.dataset.qtyPlus, 10)];
+          item.qty = (item.qty || 0) + 1;
+          saveState();
+          render();
+        };
+      });
+      main.querySelectorAll("[data-qty-minus]").forEach(btn => {
+        btn.onclick = () => {
+          const item = state.menuItems[parseInt(btn.dataset.qtyMinus, 10)];
+          item.qty = Math.max(0, (item.qty || 0) - 1);
+          saveState();
+          render();
+        };
+      });
+      main.querySelectorAll("[data-del-menu]").forEach(btn => {
+        btn.onclick = () => {
+          state.menuItems.splice(parseInt(btn.dataset.delMenu, 10), 1);
+          saveState("已刪除菜色（未上傳）");
+          render();
+        };
+      });
     }
 
-    function renderLens(main) {
-      main.innerHTML = state.lensHistory.map(h => `
-        <div class="card">
-          <div style="font-weight:700;">${escapeHtml(h.title)}</div>
-          <div class="item-note" style="margin-top:4px;">${escapeHtml(h.summary)}</div>
-        </div>
-      `).join("");
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
     }
 
+    // 3. 常用對話翻譯（可新增／刪除、放大出示、隨 Firebase 同步）
+    function renderPhrases(main) {
+      main.innerHTML = `
+        <div class="card">
+          <strong style="display:block;margin-bottom:8px;">新增常用對話（同步進 Firebase）</strong>
+          <input type="text" id="ph-zh" placeholder="中文意思（例如：可以幫我拍照嗎）" style="margin-bottom:6px;" />
+          <input type="text" id="ph-orig" placeholder="原文（例如：写真を撮っていただけますか？）" style="margin-bottom:6px;" />
+          <input type="text" id="ph-read" placeholder="讀音／備註（選填）" style="margin-bottom:8px;" />
+          <button type="button" class="action-btn primary" id="add-ph-btn">新增片語</button>
+        </div>
+        ${state.phrases.map((p, idx) => `
+          <div class="card">
+            <div style="font-weight:700;font-size:15px;">${escapeHtml(p.zh)}</div>
+            <div style="font-size:16px;font-weight:700;color:var(--primary);margin:4px 0;">${escapeHtml(p.orig)}</div>
+            ${p.reading ? `<div class="item-note" style="margin-bottom:8px;">${escapeHtml(p.reading)}</div>` : ""}
+            <div class="btn-row">
+              <button type="button" class="action-btn accent" data-show-ph="${idx}">放大出示</button>
+              <button type="button" class="action-btn danger" data-del-ph="${idx}">刪除</button>
+            </div>
+          </div>
+        `).join("")}
+      `;
+
+      document.getElementById("add-ph-btn").onclick = () => {
+        const zh = document.getElementById("ph-zh").value.trim();
+        const orig = document.getElementById("ph-orig").value.trim();
+        const reading = document.getElementById("ph-read").value.trim();
+        if (!zh || !orig) return showToast("請填寫中文意思與原文");
+        state.phrases.unshift({ id: `ph-${Date.now()}`, zh, orig, reading, lang: "ja" });
+        saveState("已新增片語（未上傳）");
+        render();
+        showToast("已新增片語，記得按上傳同步");
+      };
+
+      main.querySelectorAll("[data-show-ph]").forEach(btn => {
+        btn.onclick = () => {
+          const p = state.phrases[parseInt(btn.dataset.showPh, 10)];
+          if (!p) return;
+          document.getElementById("info-modal-title").textContent = p.zh;
+          document.getElementById("info-modal-body").innerHTML = `
+            <div class="show-card-box">
+              <div class="show-card-jp">${escapeHtml(p.orig)}</div>
+              ${p.reading ? `<div style="font-size:14px;opacity:0.8;">${escapeHtml(p.reading)}</div>` : ""}
+            </div>
+          `;
+          document.getElementById("info-modal").classList.add("open");
+        };
+      });
+
+      main.querySelectorAll("[data-del-ph]").forEach(btn => {
+        btn.onclick = () => {
+          const idx = parseInt(btn.dataset.delPh, 10);
+          const p = state.phrases[idx];
+          if (!p || !confirm(`確定要刪除「${p.zh}」嗎？`)) return;
+          state.phrases.splice(idx, 1);
+          saveState("已刪除片語（未上傳）");
+          render();
+          showToast("已刪除片語，記得按上傳同步");
+        };
+      });
+    }
+
+    // 4. 記帳分帳（自訂成員名單 + 付款人下拉 + 刪除）
     function renderSplit(main) {
       const totalJpy = state.expenses.reduce((sum, e) => sum + (Number(e.jpy) || 0), 0);
+      const payerOptions = state.members.length ? state.members : ["A", "B"];
+
       main.innerHTML = `
+        <div class="card">
+          <strong>分帳成員名單（可自行新增／刪除）</strong>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <input type="text" id="new-member-input" placeholder="輸入名字（例如：C、小明）" />
+            <button type="button" class="action-btn accent" id="add-member-btn">加人</button>
+          </div>
+          <div class="member-chips">
+            ${state.members.map((m, idx) => `
+              <span class="member-chip">
+                ${escapeHtml(m)}
+                ${state.members.length > 1 ? `<button type="button" data-del-member="${idx}">×</button>` : ""}
+              </span>
+            `).join("")}
+          </div>
+        </div>
+
         <div class="card">
           <div style="font-size:15px;font-weight:700;margin-bottom:8px;">新增記帳（先存本機，再按上方「上傳」）</div>
           <input type="text" id="exp-title" placeholder="項目名稱（例如：晚餐燒肉）" style="margin-bottom:8px;" />
           <div style="display:flex;gap:8px;margin-bottom:8px;">
             <input type="number" id="exp-jpy" placeholder="日圓金額" />
             <select id="exp-payer">
-              ${state.members.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)} 付</option>`).join("")}
+              ${payerOptions.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)} 付</option>`).join("")}
             </select>
           </div>
           <button type="button" class="action-btn primary" id="add-exp-btn">加入記帳</button>
         </div>
+
         <div class="card">
           <div style="font-weight:700;margin-bottom:8px;">總計 ¥${totalJpy.toLocaleString()}（約 NT$ ${Math.round(totalJpy * state.fxRate).toLocaleString()}）</div>
           ${state.expenses.length ? state.expenses.map((e, idx) => `
@@ -1028,12 +1362,38 @@
         </div>
       `;
 
+      document.getElementById("add-member-btn").onclick = () => {
+        const name = document.getElementById("new-member-input").value.trim();
+        if (!name) return showToast("請輸入成員名稱");
+        if (state.members.includes(name)) return showToast("成員已存在");
+        state.members.push(name);
+        saveState("已更新成員（未上傳）");
+        render();
+      };
+
+      main.querySelectorAll("[data-del-member]").forEach(btn => {
+        btn.onclick = () => {
+          const idx = parseInt(btn.dataset.delMember, 10);
+          const name = state.members[idx];
+          if (!name || state.members.length <= 1) return;
+          state.members.splice(idx, 1);
+          saveState("已移除成員（未上傳）");
+          render();
+        };
+      });
+
       document.getElementById("add-exp-btn").onclick = () => {
         const title = document.getElementById("exp-title").value.trim();
         const jpy = parseFloat(document.getElementById("exp-jpy").value);
         const payer = document.getElementById("exp-payer").value;
         if (!title || !Number.isFinite(jpy) || jpy <= 0) return showToast("請輸入有效項目與金額");
-        state.expenses.unshift({ id: `e-${Date.now()}`, title, jpy, payer, splitWith: [...state.members] });
+        state.expenses.unshift({
+          id: `e-${Date.now()}`,
+          title,
+          jpy,
+          payer,
+          createdBy: state.nickname || "我"
+        });
         saveState("已存本機（未上傳）");
         render();
         showToast("已加入本機記帳");
@@ -1043,12 +1403,11 @@
         btn.onclick = () => {
           const idx = parseInt(btn.dataset.delExp, 10);
           const target = state.expenses[idx];
-          if (!target) return;
-          if (!confirm(`確定要刪除記帳「${target.title}」嗎？`)) return;
+          if (!target || !confirm(`確定要刪除記帳「${target.title}」嗎？`)) return;
           state.expenses.splice(idx, 1);
-          saveState("已刪除本機記帳（未上傳）");
+          saveState("已刪除記帳（未上傳）");
           render();
-          showToast("已刪除記帳，記得按上方「上傳」同步");
+          showToast("已刪除記帳，記得按上傳同步");
         };
       });
     }
