@@ -605,7 +605,7 @@
   <div class="toast" id="toast-box"></div>
 
   <script>
-    const STORAGE_KEY = "tripmate_ai_state_v4";
+    const STORAGE_KEY = "tripmate_ai_state_v5";
 
     const DEFAULT_PHRASES = [
       { id: "ph-1", zh: "我想要一個這個", orig: "これ一つお願いします", reading: "Kore hitotsu onegai shimasu", lang: "ja" },
@@ -624,7 +624,7 @@
       nickname: "我",
       members: ["A", "B"],
       activeTab: "itinerary",
-      activeDayIndex: 1, // 0: 行前清單, 1..N: 天數, N+1: 旅程總結
+      activeDayIndex: 1,
       preChecklist: [
         { id: "p1", text: "台灣駕照正本＋日文譯本＋護照", done: true },
         { id: "p2", text: "網卡設定與離線地圖下載", done: true },
@@ -654,17 +654,18 @@
         { name: "美麗海水族館門票", detail: "電子憑證 QR Code" }
       ],
       fxRate: 0.215,
-      menuViewMode: "order", // "order" | "waiter"
+      menuViewMode: "order",
       menuItems: [
         { id: "m1", orig: "タン塩焼", zh: "鹽味牛舌", price: 3600, qty: 0 },
         { id: "m2", orig: "叙々苑サラダ", zh: "敘敘苑沙拉", price: 900, qty: 0 }
       ],
-      orderedHistory: [], // 記錄點過餐的紀錄，供最後一天總結
+      orderedHistory: [],
       phrases: DEFAULT_PHRASES,
       expenses: [
         { id: "e1", title: "泊港魚市場海鮮丼", jpy: 4400, payer: "A", createdBy: "我" }
       ],
       updatedAt: Date.now(),
+      baseUpdatedAt: Date.now(),
       updatedBy: "我"
     };
 
@@ -685,7 +686,8 @@
           menuItems: Array.isArray(parsed.menuItems) ? parsed.menuItems : cloneState(DEFAULT_STATE.menuItems),
           orderedHistory: Array.isArray(parsed.orderedHistory) ? parsed.orderedHistory : [],
           phrases: Array.isArray(parsed.phrases) && parsed.phrases.length ? parsed.phrases : cloneState(DEFAULT_PHRASES),
-          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+          baseUpdatedAt: Number(parsed.baseUpdatedAt ?? parsed.updatedAt ?? Date.now())
         };
       } catch {
         return cloneState(DEFAULT_STATE);
@@ -759,7 +761,9 @@
         if (pre.length) state.preChecklist = pre;
         if (post.length) state.postChecklist = post;
       }
-      state.updatedAt = payload.updatedAt || Date.now();
+      const ts = Number(payload.updatedAt) || Date.now();
+      state.updatedAt = ts;
+      state.baseUpdatedAt = ts;
       saveState("已套用雲端資料");
       render();
     }
@@ -820,7 +824,12 @@
     document.getElementById("cloud-push-btn").addEventListener("click", async () => {
       if (!window.firebaseSync) return showToast("同步模組尚未載入");
       try {
-        await window.firebaseSync.pushTripToCloud(state.roomCode, getSyncPayload());
+        const saved = await window.firebaseSync.pushTripToCloud(state.roomCode, getSyncPayload(), {
+          baseUpdatedAt: state.baseUpdatedAt
+        });
+        const ts = Number(saved?.updatedAt) || Date.now();
+        state.updatedAt = ts;
+        state.baseUpdatedAt = ts;
         saveState("已上傳 Firebase");
         showToast("已同步到 Firebase");
       } catch (err) {
@@ -976,7 +985,6 @@
       else renderSplit(main);
     }
 
-    // 1. 行程 + 最後一天總結
     function renderItinerary(main) {
       const summaryIndex = state.days.length + 1;
       const chips = [
@@ -1051,7 +1059,7 @@
                   <button type="button" class="action-btn danger" data-del-hist="${idx}">刪</button>
                 </div>
               </div>
-            `).join("") : `<div class="item-note">在「點餐」按「完成點餐並封存」後，會自動累積在這裡。</div>`}
+            `).join("") : `<div class="item-note">在「點餐」按「封存進總結」後，會自動累積在這裡。</div>`}
           </div>
 
           <div class="card">
@@ -1183,7 +1191,6 @@
       });
     }
 
-    // 2. 點餐（快貼匯入 + 選數量 + 給店員看可刪單項 + 吃完一鍵清除）
     function renderMenu(main) {
       const selectedItems = state.menuItems.filter(m => (m.qty || 0) > 0);
       const totalOrderJpy = selectedItems.reduce((sum, m) => sum + (Number(m.price) || 0) * (m.qty || 0), 0);
@@ -1248,7 +1255,7 @@
 
       main.innerHTML = `
         <div class="card">
-          <strong>文字快貼匯入（貼我回傳給你的格式）</strong>
+          <strong>文字快貼匯入（格式：原文 | 中文 | 價格）</strong>
           <textarea id="menu-paste-text" rows="3" placeholder="每行：原文 | 中文 | 價格（例如：タン塩焼 | 鹽味牛舌 | 3600）" style="margin:8px 0;"></textarea>
           <div class="btn-row">
             <button type="button" class="action-btn primary" id="apply-menu-paste-btn">加入清單</button>
@@ -1287,7 +1294,7 @@
       };
 
       document.getElementById("clear-order-btn").onclick = () => {
-        if (!confirm("吃完要一鍵清除嗎？（可選只清已選數量，或連菜單列表一起清空）")) return;
+        if (!confirm("吃完要一鍵清除嗎？")) return;
         const clearAllList = confirm("按「確定」連同整份菜單列表一起清空；按「取消」只把已選數量歸零。");
         if (clearAllList) {
           state.menuItems = [];
@@ -1342,7 +1349,6 @@
       });
     }
 
-    // 3. 常用對話翻譯
     function renderPhrases(main) {
       main.innerHTML = `
         <div class="card">
@@ -1353,13 +1359,15 @@
           <button type="button" class="action-btn primary" id="add-ph-btn">新增片語</button>
         </div>
         ${state.phrases.map((p, idx) => `
-          <div class="card">
-            <div style="font-weight:700;font-size:15px;">${escapeHtml(p.zh)}</div>
-            <div style="font-size:16px;font-weight:700;color:var(--primary);margin:4px 0;">${escapeHtml(p.orig)}</div>
-            ${p.reading ? `<div class="item-note" style="margin-bottom:8px;">${escapeHtml(p.reading)}</div>` : ""}
+          <div class="card" style="position:relative;">
+            <button type="button" class="action-btn danger" data-del-ph="${idx}" style="position:absolute;top:12px;right:12px;padding:4px 8px;">刪除</button>
+            <div style="padding-right:58px;">
+              <div style="font-weight:700;font-size:15px;">${escapeHtml(p.zh)}</div>
+              <div style="font-size:16px;font-weight:700;color:var(--primary);margin:4px 0;">${escapeHtml(p.orig)}</div>
+              ${p.reading ? `<div class="item-note" style="margin-bottom:8px;">${escapeHtml(p.reading)}</div>` : ""}
+            </div>
             <div class="btn-row">
               <button type="button" class="action-btn accent" data-show-ph="${idx}">放大出示</button>
-              <button type="button" class="action-btn danger" data-del-ph="${idx}">刪除</button>
             </div>
           </div>
         `).join("")}
@@ -1404,7 +1412,6 @@
       });
     }
 
-    // 4. 記帳分帳
     function renderSplit(main) {
       const totalJpy = state.expenses.reduce((sum, e) => sum + (Number(e.jpy) || 0), 0);
       const payerOptions = state.members.length ? state.members : ["A", "B"];
@@ -1515,7 +1522,7 @@
       pullTripFromCloud,
       exportTripJson,
       importTripJsonFile
-    } from "./firebase-sync.js";
+    } from "./sync.js";
 
     window.firebaseSync = {
       loadLocalTripState,
