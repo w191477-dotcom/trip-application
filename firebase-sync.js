@@ -6,7 +6,7 @@ import {
   setDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// 請確認與你 Firebase 專案一致的設定
+// 請務必換成你 Firebase 專案原本的真實設定
 const firebaseConfig = {
   apiKey: "YOUR_FIREBASE_API_KEY",
   authDomain: "travel-app-5bf9c.firebaseapp.com",
@@ -140,3 +140,12 @@ export function importTripJsonFile(file) {
     reader.readAsText(file);
   });
 }
+
+window.firebaseSync = {
+  loadLocalTripState,
+  saveLocalTripState,
+  pushTripToCloud,
+  pullTripFromCloud,
+  exportTripJson,
+  importTripJsonFile
+};
